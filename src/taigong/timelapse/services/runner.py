@@ -1,0 +1,319 @@
+"""Runs a timelapse from the run manifest: finds the next open step, advances it, saves.
+
+Everything it needs arrives through `Deps` (built by entry/wiring.py), so the runner never
+knows which model, host or store is behind them.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Callable, Dict, List, Optional
+
+from ..adapters.generators.image_edit.interfaces import ImageEdit
+from ..adapters.generators.image_gen.interfaces import ImageGen
+from ..adapters.generators.video_gen.interfaces import VideoGen
+from ..adapters.store.interfaces import ArtifactStore
+from ..models.config import RunConfig
+from ..models.io import (dump_json, dump_spec, load_inbox_item, load_spec, run_from_json,
+                         run_to_json)
+from ..models.run import Candidate, Run, Step, StepState
+from ..models.spec import Spec
+from ..models.usage import Prices, UsageRecord
+from . import candidate_loop
+from .checks.interfaces import Check, CheckContext, Media
+from .sources.interfaces import HERO, KeyframeSource, StageSource, keyframe_key
+from .usage.budget import over_budget
+from .usage.report import build_report
+
+
+@dataclass
+class Deps:
+    stage_source: StageSource
+    keyframe_source: KeyframeSource
+    image_gen: ImageGen
+    image_edit: ImageEdit
+    video_gen: VideoGen
+    checks: Dict[str, List[Check]]                        # by step kind
+    fix: candidate_loop.Fix
+    media: Media
+    stitch: Callable[[List[str], str], None]              # (absolute clip paths, absolute out)
+    prices: Prices
+    usage: Callable[[], List[UsageRecord]]
+
+
+EXT = {"hero": "png", "keyframe": "png", "dusk": "png", "clip": "mp4"}
+BUDGET_OVERRIDE = "budget: approved over the cap for this step"
+
+
+class Runner:
+    def __init__(self, cfg: RunConfig, store: ArtifactStore, deps: Deps) -> None:
+        self.cfg, self.store, self.deps = cfg, store, deps
+        self.runtime = None   # set by entry/wiring.py, for the notebook (GPU name, unload)
+        self.dir = f"runs/{cfg.run_id}"
+        self.inbox = f"inbox/{cfg.run_id}"
+
+    # --- public -----------------------------------------------------------------------------
+
+    def run(self, max_steps: Optional[int] = None) -> Run:
+        """Advance steps until one needs a human, fails, or the video is done."""
+        run = self.load()
+        self._apply_inbox(run)
+        done = 0
+        while max_steps is None or done < max_steps:
+            self._expand(run)
+            step = run.next_open()
+            if step is None:
+                break
+            self._advance(run, step)
+            self.save(run)
+            done += 1
+            if step.state is not StepState.APPROVED:
+                if step.state is StepState.AWAITING_JUDGEMENT:
+                    self._write_judge_request(run, step)
+                break
+        self._expand(run)
+        self.save(run)
+        self.write_report(run)
+        return run
+
+    def approve(self, key: str, candidate: Optional[str] = None) -> Run:
+        """Accept a step (optionally picking another candidate), or continue after a budget stop."""
+        run = self.load()
+        self._approve(run, key, candidate)
+        self._expand(run)
+        self.save(run)
+        return run
+
+    def judge(self, key: str, candidate: str, passed: bool, reason: str = "") -> Run:
+        run = self.load()
+        self._judge(run.step(key), candidate, passed, reason)
+        self.save(run)
+        return run
+
+    def load(self) -> Run:
+        rel = f"{self.dir}/run.json"
+        if self.store.exists(rel):
+            return run_from_json(self.store.read_text(rel))
+        created = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        return Run(id=self.cfg.run_id, created=created, steps=[Step(key="spec", kind="spec")])
+
+    def save(self, run: Run) -> None:
+        self.store.write_text(f"{self.dir}/run.json", run_to_json(run))
+
+    def write_report(self, run: Run) -> str:
+        text = build_report(run, self.deps.usage(), self.deps.prices)
+        self.store.write_text(f"{self.dir}/report.md", text)
+        return text
+
+    def status(self, run: Optional[Run] = None) -> str:
+        run = run or self.load()
+        rows = [f"{s.state.value:<19} {s.key:<28} chosen={s.chosen or '-':<6} "
+                f"tries={s.attempts} {s.note}".rstrip() for s in run.steps]
+        return "\n".join(rows) + (f"\nfinal: {run.final}" if run.final else "")
+
+    def spec(self, run: Run) -> Spec:
+        return load_spec(self.store.read_text(f"{self.dir}/spec.yaml"))
+
+    # --- steps ------------------------------------------------------------------------------
+
+    def _advance(self, run: Run, step: Step) -> None:
+        if step.state is StepState.AWAITING_APPROVAL and step.note.startswith("budget:") \
+                and step.chosen is None:
+            step.state = StepState.PENDING          # re-check: the cap may have been raised
+        if step.kind == "spec" and step.state is StepState.AWAITING_APPROVAL and step.chosen is None:
+            step.state = StepState.PENDING          # re-check: the spec may be in the inbox now
+        if step.state is StepState.AWAITING_APPROVAL:
+            return
+        if step.kind == "spec":
+            self._spec_step(step)
+        elif step.kind == "stitch":
+            self._stitch_step(run, step)
+        else:
+            self._generate_step(run, step)
+
+    def _spec_step(self, step: Step) -> None:
+        spec = self.deps.stage_source.stages(self.cfg.brief)
+        inbox_spec = f"{self.inbox}/spec.yaml"
+        if spec is None and self.store.exists(inbox_spec):
+            spec = load_spec(self.store.read_text(inbox_spec))
+        if spec is None:
+            step.state = StepState.AWAITING_APPROVAL
+            step.note = f"write the spec to {inbox_spec}"
+            return
+        rel = f"{self.dir}/spec.yaml"
+        self.store.write_text(rel, dump_spec(spec))
+        step.candidates = [Candidate(id="spec", path=rel, seed=0, prompt=self.cfg.brief, attempt=1)]
+        step.attempts, step.chosen = 1, "spec"
+        approval = self.cfg.policy("spec").approval
+        step.state = StepState.AWAITING_APPROVAL if approval else StepState.APPROVED
+        step.note = f"review {rel}, then approve 'spec'" if approval else ""
+
+    def _generate_step(self, run: Run, step: Step) -> None:
+        policy = self.cfg.policy(step.kind)
+        checks = self.deps.checks.get(step.kind, [])
+        gen = self._generator_for(step)
+        describe = gen.describe()
+
+        def generate(prompt: str, seed: int, cid: str) -> str:
+            rel = f"{self.dir}/{step.kind}/{step.key.replace(':', '_')}/{cid}.{EXT[step.kind]}"
+            self._make(run, step, prompt, seed, str(self.store.path(rel)))
+            return rel
+
+        def evaluate(cand: Candidate):
+            return candidate_loop.run_checks(checks, cand, self._check_context(run, step, cand))
+
+        def guard() -> Optional[str]:
+            if step.note == BUDGET_OVERRIDE:   # you approved going over the cap for this step
+                return None
+            return over_budget(self.deps.usage(), self.deps.prices, self.cfg.budget,
+                               describe.get("impl", ""), describe.get("model", ""))
+
+        candidate_loop.advance(step, policy, generate, evaluate, self.deps.fix, guard, self.cfg.seed)
+
+    def _make(self, run: Run, step: Step, prompt: str, seed: int, out: str) -> None:
+        img, vid = self.cfg.image_size, self.cfg.video_size
+        if step.kind == "hero":
+            self.deps.image_gen.generate(prompt, seed, img.width, img.height, out)
+        elif step.kind == "keyframe":
+            src = self._abs(run.step(step.inputs["source"]).output)
+            self.deps.keyframe_source.generate(step, src, seed, img.width, img.height, out)
+        elif step.kind == "dusk":
+            src = self._abs(run.step(step.inputs["source"]).output)
+            self.deps.image_edit.edit(src, prompt, seed, img.width, img.height, out)
+        elif step.kind == "clip":
+            first, last = self._clip_ends(run, step)
+            self.deps.video_gen.clip(first, last, prompt, seed, vid.width, vid.height,
+                                     self.cfg.fps, out)
+        else:
+            raise ValueError(f"cannot generate step kind {step.kind!r}")
+
+    def _clip_ends(self, run: Run, step: Step):
+        last = self._abs(run.step(step.inputs["last"]).output)
+        prev = step.inputs.get("prev_clip")
+        if prev and run.step(prev).chained:             # the previous clip missed its target
+            p = run.step(prev)
+            first = self.deps.media.last_frame(
+                self._abs(p.output), str(self.store.path(f"{self.dir}/clip/{prev.replace(':', '_')}_last.png")))
+        else:
+            first = self._abs(run.step(step.inputs["first"]).output)
+        return first, last
+
+    def _check_context(self, run: Run, step: Step, cand: Candidate) -> CheckContext:
+        ctx = CheckContext(step=step, candidate_path=self._abs(cand.path), media=self.deps.media)
+        if "source" in step.inputs:
+            ctx.reference_path = self._abs(run.step(step.inputs["source"]).output)
+        if step.kind == "clip":
+            ctx.reference_path, ctx.target_path = self._clip_ends(run, step)
+            ctx.scratch_path = self._abs(cand.path.rsplit(".", 1)[0] + "_last.png")
+        return ctx
+
+    def _stitch_step(self, run: Run, step: Step) -> None:
+        clips = [self._abs(s.output) for s in run.steps if s.kind == "clip" and s.output]
+        rel = f"{self.dir}/final.mp4"
+        self.deps.stitch(clips, str(self.store.path(rel)))
+        step.candidates = [Candidate(id="final", path=rel, seed=0, prompt="", attempt=1)]
+        step.attempts, step.chosen, step.state = 1, "final", StepState.APPROVED
+        run.final = rel
+
+    def _generator_for(self, step: Step):
+        return {"hero": self.deps.image_gen, "keyframe": self.deps.image_edit,
+                "dusk": self.deps.image_edit, "clip": self.deps.video_gen}[step.kind]
+
+    # --- plan -------------------------------------------------------------------------------
+
+    def _expand(self, run: Run) -> None:
+        """Once the spec is approved, add every later step (only once)."""
+        if run.has(HERO) or run.step("spec").state is not StepState.APPROVED:
+            return
+        spec = self.spec(run)
+        final = spec.final
+        steps: List[Step] = [Step(
+            key=HERO, kind="hero", stage=final.id,
+            prompt=(f"{self.cfg.brief}. Construction complete: {final.adds}. {spec.camera} "
+                    f"{spec.style}. Photorealistic, no people, no vehicles.").strip(),
+            expect=f"The finished building as briefed: {self.cfg.brief}",
+        )]
+        steps += self.deps.keyframe_source.plan(spec)
+        if self.cfg.dusk:
+            steps.append(Step(key="dusk", kind="dusk", stage=final.id, inputs={"source": HERO},
+                              prompt=self.cfg.dusk_instruction,
+                              expect="The same image at dusk with warm interior lights"))
+        prev = ""
+        for i in range(1, len(spec.stages)):
+            stage = spec.stages[i]
+            key = f"clip:{stage.id}"
+            steps.append(Step(
+                key=key, kind="clip", stage=stage.id,
+                inputs={"first": keyframe_key(spec, i - 1), "last": keyframe_key(spec, i),
+                        **({"prev_clip": prev} if prev else {})},
+                prompt=(f"Construction timelapse, static camera, locked-off tripod shot. "
+                        f"{stage.motion or ''} The building changes from the first frame to the "
+                        f"last frame. No camera movement.").strip(),
+                expect=f"Ends exactly on the '{stage.id}' keyframe",
+            ))
+            prev = key
+        if self.cfg.dusk:
+            steps.append(Step(key="clip:ending", kind="clip", stage=final.id,
+                              inputs={"first": HERO, "last": "dusk", "prev_clip": prev},
+                              prompt=self.cfg.ending_motion, expect="Ends on the dusk image"))
+        steps.append(Step(key="stitch", kind="stitch"))
+        run.steps += steps
+
+    # --- human input ------------------------------------------------------------------------
+
+    def _approve(self, run: Run, key: str, candidate: Optional[str]) -> None:
+        step = run.step(key)
+        if step.state is not StepState.AWAITING_APPROVAL:
+            raise ValueError(f"{key} is {step.state.value}, not awaiting approval")
+        if candidate:
+            step.candidate(candidate)          # raises if unknown
+            step.chosen = candidate
+        if step.chosen is None:                # budget stop: finish this step over the cap
+            step.note = BUDGET_OVERRIDE
+            step.state = StepState.PENDING
+            return
+        step.state, step.note = StepState.APPROVED, ""
+
+    def _judge(self, step: Step, cid: str, passed: bool, reason: str) -> None:
+        for r in step.candidate(cid).checks:
+            if r.passed is None:
+                r.passed, r.score, r.reason = passed, (1.0 if passed else 0.0), reason or r.reason
+                return
+        raise ValueError(f"{step.key}/{cid} has no check waiting for a verdict")
+
+    def _apply_inbox(self, run: Run) -> None:
+        for rel in self.store.list(self.inbox):
+            name = rel.rsplit("/", 1)[-1]
+            if name == "spec.yaml" or rel in run.inbox_done:
+                continue
+            item = load_inbox_item(self.store.read_text(rel))
+            step = run.step(item["step"])
+            for cid, v in (item.get("verdicts") or {}).items():
+                self._judge(step, cid, bool(v.get("pass")), str(v.get("reason", "")))
+            if "approve" in item:
+                self._expand(run)
+                self._approve(run, item["step"], item.get("approve") or None)
+            run.inbox_done.append(rel)
+        self.save(run)
+
+    def _write_judge_request(self, run: Run, step: Step) -> None:
+        waiting = [c for c in step.latest() if c.pending]
+        ctx = self._check_context(run, step, waiting[0]) if waiting else None
+        body = {
+            "step": step.key, "expect": step.expect,
+            "reference": ctx.reference_path if ctx else "",
+            "candidates": {c.id: {"path": self._abs(c.path), "instruction": c.prompt}
+                           for c in waiting},
+            "reply_with": {"file": f"{self.inbox}/<any-name>.json",
+                           "content": {"step": step.key,
+                                       "verdicts": {c.id: {"pass": True, "reason": "..."}
+                                                    for c in waiting}}},
+        }
+        self.store.write_text(f"{self.dir}/requests/{step.key.replace(':', '_')}.json",
+                              dump_json(body))
+
+    def _abs(self, rel: Optional[str]) -> str:
+        if not rel:
+            raise ValueError("input step has no chosen output yet")
+        return str(self.store.path(rel))

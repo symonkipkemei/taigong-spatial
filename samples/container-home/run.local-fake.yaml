@@ -1,0 +1,28 @@
+# Dry run of the whole pipeline on this machine with fake generators: no GPU, no API.
+run_id: container-fake-001
+brief: A three-storey shipping-container house in the desert.
+
+stage_source: {impl: from_file, options: {path: pilot-stages.yaml}}
+keyframe_source: backward_edit_chain
+image_gen:  fake
+image_edit: fake
+video_gen:  fake
+runtime:    local
+
+llm:
+  spec_writer: fake
+  judge:       fake
+  fixer:       fake
+
+image_size: {width: 288, height: 512}
+video_size: {width: 288, height: 512}
+fps: 16
+
+steps:
+  spec:     {approval: true}
+  hero:     {candidates: 2, approval: true}
+  keyframe: {candidates: 2, retries: 1, checks: [pixel_diff, vlm_judge]}
+  dusk:     {candidates: 1, checks: [pixel_diff]}
+  clip:     {candidates: 1, checks: [end_frame_ssim], chain_on_fail: true}
+
+budget: {usd: 5}

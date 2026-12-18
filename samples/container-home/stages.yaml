@@ -1,0 +1,53 @@
+# Stage list for a 3-storey shipping-container house timelapse.
+# Order = build order. `adds` is what changes compared with the previous stage
+# (used forwards as the description, backwards as the Kontext "remove" edit).
+# `motion` is the prompt for the clip that leads INTO this stage.
+
+camera: >
+  Static three-quarter view from ground level, 35mm lens, overcast desert light,
+  Joshua trees and scrub in the foreground, same framing in every image.
+
+stages:
+  - id: s00_site
+    adds: empty levelled desert ground with string lines marking a rectangle
+    motion: null   # first keyframe, no clip leads into it
+
+  - id: s01_formwork
+    adds: timber formwork and rebar mesh for a rectangular slab
+    motion: an excavator levels the ground, workers set out timber formwork and tie rebar
+
+  - id: s02_slab
+    adds: finished grey concrete slab, formwork removed
+    motion: a concrete pump boom pours concrete, workers screed and float the slab
+
+  - id: s03_container_1
+    adds: one weathered grey 20ft shipping container on the slab
+    motion: a crane lowers a shipping container onto the slab, workers guide it with tag lines
+
+  - id: s04_containers_2_3
+    adds: two more containers stacked on top, three storeys in total
+    motion: a crane stacks two more containers, workers on the top guide and bolt them
+
+  - id: s05_openings
+    adds: rectangular cut-outs for windows and doors on each storey, scaffold on one side
+    motion: workers cut openings with grinders, sparks, scaffold is assembled
+
+  - id: s06_stair_balconies
+    adds: black steel external stair and balcony railings on each level, scaffold removed
+    motion: workers bolt an external steel staircase and balcony railings into place
+
+  - id: s07_glazing
+    adds: full-height black-framed windows and sliding glass doors in every opening
+    motion: workers carry and fit large glass panels and window frames
+
+  - id: s08_paint
+    adds: container walls painted bright yellow
+    motion: workers on a boom lift spray-paint the containers yellow, top to bottom
+
+  - id: s09_deck
+    adds: timber deck at ground level with outdoor table, chairs and umbrella
+    motion: workers lay timber decking and carry in outdoor furniture
+
+  - id: s10_handover
+    adds: dusk lighting, warm interior lights on, no workers
+    motion: the light fades to dusk and the interior lights come on

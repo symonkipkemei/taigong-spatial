@@ -1,0 +1,33 @@
+# Unit prices used to cost usage records. Cost = usage × price, calculated when a report is
+# built, so editing this file recosts old runs too.
+#
+# models:   key "impl:model" (or "impl:*"). Fields (USD): usd_per_mtok_in, usd_per_mtok_out,
+#           usd_per_mtok_cache_read, usd_per_image, usd_per_video_s. Hosted calls only;
+#           self-hosted models are charged by GPU time through their runtime instead.
+# runtimes: usd_per_gpu_hour for GPU runtimes.
+# null = not priced yet (the report counts those calls as "unpriced").
+# unverified: true = a placeholder or estimate; check it before trusting the totals.
+
+runtimes:
+  colab:
+    # Rough: A100 ≈ 12 compute units/hour × ≈ $0.10/unit. Check "View resources" in Colab
+    # for the current rate on your plan, then update.
+    usd_per_gpu_hour: 1.20
+    unverified: true
+  local:
+    usd_per_gpu_hour: 0
+
+models:
+  manual:*:             # Claude Code / human judging: covered by your Claude plan
+    {usd_per_mtok_in: 0, usd_per_mtok_out: 0}
+  fake:*:               # fakes cost nothing
+    {usd_per_mtok_in: 0, usd_per_mtok_out: 0, usd_per_mtok_cache_read: 0}
+  fake_image_gen:*: {usd_per_image: 0}
+  fake_image_edit:*: {usd_per_image: 0}
+  fake_video_gen:*: {usd_per_video_s: 0}
+  claude:*:
+    usd_per_mtok_in: null
+    usd_per_mtok_out: null
+    usd_per_mtok_cache_read: null
+    unverified: true
+    note: set from https://www.anthropic.com/pricing before enabling the claude LLM

@@ -1,0 +1,37 @@
+"""Where the build sequence and the keyframes come from — the two Track B extension points.
+
+Track A: FromBrief / FromFile + BackwardEditChain.
+Track B (later): FromAssemblyModel + ControlPassRender. The runner does not change.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import List, Optional
+
+from ...models.run import Step
+from ...models.spec import Spec
+
+HERO = "hero"
+
+
+def keyframe_key(spec: Spec, index: int) -> str:
+    """Step key of the keyframe for stage `index`. The final stage's keyframe is the hero image."""
+    return HERO if index == len(spec.stages) - 1 else f"key:{spec.stages[index].id}"
+
+
+class StageSource(ABC):
+    @abstractmethod
+    def stages(self, brief: str) -> Optional[Spec]:
+        """The build sequence for the brief, or None while it is being written elsewhere (inbox)."""
+
+
+class KeyframeSource(ABC):
+    @abstractmethod
+    def plan(self, spec: Spec) -> List[Step]:
+        """The keyframe steps, in the order they must run, with inputs, prompts and expectations."""
+
+    @abstractmethod
+    def generate(self, step: Step, source_path: str, seed: int, width: int, height: int,
+                 out_path: str) -> str:
+        """Make one candidate for a keyframe step; returns the written path."""

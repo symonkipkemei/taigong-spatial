@@ -1,0 +1,47 @@
+# Pilot run in Colab: open weights, Claude Code as judge through the inbox, 9:16.
+run_id: container-pilot-001
+brief: >
+  A three-storey house made of shipping containers in the desert, painted yellow,
+  with full-height glazing, an external steel stair and a timber deck.
+
+stage_source: {impl: from_file, options: {path: pilot-stages.yaml}}
+keyframe_source: backward_edit_chain
+
+image_gen:  {impl: flux_dev,  model: black-forest-labs/FLUX.1-dev}
+image_edit: {impl: kontext,   model: black-forest-labs/FLUX.1-Kontext-dev}
+#image_edit: {impl: qwen_edit, model: Qwen/Qwen-Image-Edit-2511}      # to compare
+video_gen:
+  impl: wan_flf2v
+  model: Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers
+  options: {steps: 30, offload: true}
+  # options: {steps: 30, offload: true, lora: /content/drive/MyDrive/taigong-spatial/loras/construction_50_epochs.safetensors}
+runtime: colab
+
+llm:                       # manual = the runner pauses and Claude Code answers through the inbox
+  spec_writer: manual
+  judge:       manual
+  fixer:       manual
+
+image_size: {width: 768, height: 1344}   # 9:16, multiples of 16
+video_size: {width: 480, height: 832}    # 9:16 at 480p for the pilot (720×1280 later)
+fps: 16
+seed: 1000
+
+steps:
+  spec:     {approval: true}
+  hero:     {candidates: 4, approval: true}              # you pick the hero image
+  keyframe:
+    candidates: 2
+    retries: 2
+    checks: [pixel_diff, vlm_judge]
+  dusk:
+    candidates: 2
+    checks: [pixel_diff]
+  clip:
+    candidates: 2
+    retries: 0
+    checks: [{impl: end_frame_ssim, options: {min_ssim: 0.6}}]
+    chain_on_fail: true
+
+budget: {usd: 10, gpu_hours: 4}
+hold_s: 2.0
