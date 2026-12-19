@@ -12,7 +12,7 @@ from ..interfaces import ImageEdit
 
 class Kontext(ImageEdit):
     def __init__(self, runtime: Runtime, model: str = "black-forest-labs/FLUX.1-Kontext-dev",
-                 steps: int = 28, guidance: float = 2.5, offload: bool = False) -> None:
+                 steps: int = 28, guidance: float = 2.5, offload="auto") -> None:
         self.runtime, self.model = runtime, model or "black-forest-labs/FLUX.1-Kontext-dev"
         self.steps, self.guidance, self.offload = steps, guidance, offload
 
@@ -23,7 +23,7 @@ class Kontext(ImageEdit):
         def load():
             from diffusers import FluxKontextPipeline  # type: ignore
             pipe = FluxKontextPipeline.from_pretrained(self.model, torch_dtype=du.torch_mod().bfloat16)
-            return du.place(pipe, self.runtime, self.offload)
+            return du.place(pipe, self.runtime, self.offload, "flux")
         return self.runtime.load(f"kontext:{self.model}", load)
 
     def edit(self, image_path: str, instruction: str, seed: int, width: int, height: int,

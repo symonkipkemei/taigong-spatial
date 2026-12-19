@@ -12,7 +12,7 @@ from ..interfaces import ImageGen
 
 class FluxDev(ImageGen):
     def __init__(self, runtime: Runtime, model: str = "black-forest-labs/FLUX.1-dev",
-                 steps: int = 28, guidance: float = 3.5, offload: bool = False) -> None:
+                 steps: int = 28, guidance: float = 3.5, offload="auto") -> None:
         self.runtime, self.model = runtime, model or "black-forest-labs/FLUX.1-dev"
         self.steps, self.guidance, self.offload = steps, guidance, offload
 
@@ -23,7 +23,7 @@ class FluxDev(ImageGen):
         def load():
             from diffusers import FluxPipeline  # type: ignore
             pipe = FluxPipeline.from_pretrained(self.model, torch_dtype=du.torch_mod().bfloat16)
-            return du.place(pipe, self.runtime, self.offload)
+            return du.place(pipe, self.runtime, self.offload, "flux")
         return self.runtime.load(f"flux_dev:{self.model}", load)
 
     def generate(self, prompt: str, seed: int, width: int, height: int, out_path: str) -> GenOutput:

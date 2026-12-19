@@ -1,7 +1,7 @@
 """Wan 2.1 FLF2V 14B: a clip that starts on one image and ends on another.
 
 Width and height must be multiples of 16 (720×1280 and 480×832 are). 81 frames at 16 fps ≈ 5 s.
-On a 40 GB A100 keep offload on; on an 80 GB card it can be turned off for speed.
+offload=auto: model offload on a 40 GB A100, none on 80 GB, sequential (very slow) on an L4.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ NEGATIVE = ("camera movement, zoom, pan, shaky, blurry, low quality, distorted, 
 class WanFlf2v(VideoGen):
     def __init__(self, runtime: Runtime, model: str = "Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers",
                  steps: int = 30, guidance: float = 5.5, num_frames: int = 81,
-                 offload: bool = True, lora: str = "", lora_scale: float = 1.0) -> None:
+                 offload="auto", lora: str = "", lora_scale: float = 1.0) -> None:
         self.runtime, self.model = runtime, model or "Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers"
         self.steps, self.guidance, self.num_frames = steps, guidance, num_frames
         self.offload, self.lora, self.lora_scale = offload, lora, lora_scale
@@ -42,7 +42,7 @@ class WanFlf2v(VideoGen):
             if self.lora:   # e.g. the Civitai construction-timelapse LoRA (.safetensors path)
                 pipe.load_lora_weights(self.lora, adapter_name="style")
                 pipe.set_adapters(["style"], adapter_weights=[self.lora_scale])
-            return du.place(pipe, self.runtime, self.offload)
+            return du.place(pipe, self.runtime, self.offload, "wan14b")
         return self.runtime.load(f"wan_flf2v:{self.model}:{self.lora}", load)
 
     def clip(self, first_path: str, last_path: str, prompt: str, seed: int, width: int,

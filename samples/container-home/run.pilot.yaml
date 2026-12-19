@@ -13,8 +13,8 @@ image_edit: {impl: kontext,   model: black-forest-labs/FLUX.1-Kontext-dev}
 video_gen:
   impl: wan_flf2v
   model: Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers
-  options: {steps: 30, offload: true}
-  # options: {steps: 30, offload: true, lora: /content/drive/MyDrive/taigong-spatial/loras/construction_50_epochs.safetensors}
+  options: {steps: 30}          # offload: auto (from GPU size); or none / model / sequential
+  # options: {steps: 30, lora: /content/drive/MyDrive/taigong-spatial/loras/construction_50_epochs.safetensors}
 runtime: colab
 
 llm:                       # manual = the runner pauses and Claude Code answers through the inbox

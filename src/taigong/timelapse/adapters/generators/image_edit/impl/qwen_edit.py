@@ -2,7 +2,7 @@
 
 To verify in the pilot: the pipeline class for 2511 (QwenImageEditPlusPipeline is used for
 2509+, with a fallback to QwenImageEditPipeline) and memory: about 20B parameters, so
-offload is on by default for a 40 GB A100.
+offload (auto) streams it from CPU on a 40 GB A100.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from ..interfaces import ImageEdit
 
 class QwenEdit(ImageEdit):
     def __init__(self, runtime: Runtime, model: str = "Qwen/Qwen-Image-Edit-2511",
-                 steps: int = 40, cfg: float = 4.0, offload: bool = True) -> None:
+                 steps: int = 40, cfg: float = 4.0, offload="auto") -> None:
         self.runtime, self.model = runtime, model or "Qwen/Qwen-Image-Edit-2511"
         self.steps, self.cfg, self.offload = steps, cfg, offload
         self._plus = True
@@ -32,7 +32,7 @@ class QwenEdit(ImageEdit):
             if cls is None:
                 cls, self._plus = diffusers.QwenImageEditPipeline, False
             pipe = cls.from_pretrained(self.model, torch_dtype=du.torch_mod().bfloat16)
-            return du.place(pipe, self.runtime, self.offload)
+            return du.place(pipe, self.runtime, self.offload, "qwen_edit")
         return self.runtime.load(f"qwen_edit:{self.model}", load)
 
     def edit(self, image_path: str, instruction: str, seed: int, width: int, height: int,

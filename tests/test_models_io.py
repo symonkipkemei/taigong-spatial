@@ -30,7 +30,7 @@ def test_config_parses_pilot_and_fake():
         cfg = io.load_config((SAMPLES / name).read_text())
         assert set(cfg.llm) == {"spec_writer", "judge", "fixer"}
     pilot = io.load_config((SAMPLES / "run.pilot.yaml").read_text())
-    assert pilot.video_gen.options["offload"] is True
+    assert pilot.video_gen.options == {"steps": 30}
     assert [c.impl for c in pilot.policy("keyframe").checks] == ["pixel_diff", "vlm_judge"]
     assert pilot.policy("clip").checks[0].options == {"min_ssim": 0.6}
 
@@ -49,3 +49,17 @@ def test_run_round_trip():
     back = io.run_from_json(io.run_to_json(run))
     assert back == run
     assert back.steps[0].candidates[0].pending
+
+
+def test_offload_mode_from_gpu_size():
+    from taigong.timelapse.adapters.generators.diffusers_util import offload_mode
+    assert offload_mode("auto", "flux", 23.7) == "sequential"    # L4 (22 GiB): transformer alone won't fit
+    assert offload_mode("auto", "flux", 42.9) == "none"          # A100 40 GB (42.9e9 bytes): fits whole
+    assert offload_mode("auto", "flux", 36.0) == "model"
+    assert offload_mode("auto", "flux", 85.0) == "none"          # A100 80 GB
+    assert offload_mode("auto", "wan14b", 42.4) == "model"
+    assert offload_mode("auto", "qwen_edit", 42.4) == "sequential"
+    assert offload_mode(True, "flux", 22.5) == "model"           # old configs still mean the same
+    assert offload_mode(False, "flux", 22.5) == "none"
+    with pytest.raises(ValueError):
+        offload_mode("yes", "flux", 40.0)
