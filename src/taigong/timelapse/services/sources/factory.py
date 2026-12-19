@@ -16,7 +16,9 @@ from .interfaces import KeyframeSource, StageSource
 
 def stage_source(ref: ImplRef, spec_writer: Llm, read_text: Callable[[str], str]) -> StageSource:
     if ref.impl == "from_file":
-        return FromFile(load_spec(read_text(ref.options["path"])))
+        path = ref.options["path"]
+        load_spec(read_text(path))             # fail at build time if it does not parse
+        return FromFile(lambda: read_text(path))
     if ref.impl == "from_brief":
         return FromBrief(spec_writer)
     raise ValueError(f"unknown stage_source {ref.impl!r}; known: from_file, from_brief "

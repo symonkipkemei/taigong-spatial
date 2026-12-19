@@ -64,6 +64,10 @@ class RunConfig:
     ending_motion: str = "Static camera. The light fades to dusk and the interior lights come on."
     hold_s: float = 2.0
     audio: str = ""
+    # step key → candidate id to accept when that step waits for approval ("spec" for the spec,
+    # true to accept the chosen one or to finish a budget-stopped step over the cap). Kept in
+    # the repo, so approvals travel through git like every other change.
+    approvals: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         missing = [r for r in LLM_ROLES if r not in self.llm]

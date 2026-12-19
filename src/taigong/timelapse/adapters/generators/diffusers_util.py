@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from PIL import Image
@@ -56,7 +57,8 @@ def offload_mode(offload, family: str, total_gb: float) -> str:
 def place(pipe, runtime, offload, family: str):
     """Put a pipeline on the GPU, or let diffusers stream it from CPU when it doesn't fit."""
     mode = offload_mode(offload, family, gpu_gb())
-    print(f"[taigong] {family}: offload={mode} on {runtime.gpu() if hasattr(runtime, 'gpu') else '?'}")
+    logging.getLogger("taigong").info(
+        f"{family}: offload={mode} on {runtime.gpu() if hasattr(runtime, 'gpu') else '?'}")
     if mode == "sequential":
         pipe.enable_sequential_cpu_offload()
     elif mode == "model":

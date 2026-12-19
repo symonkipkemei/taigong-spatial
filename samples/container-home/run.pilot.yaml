@@ -46,3 +46,9 @@ steps:
 
 budget: {usd: 10, gpu_hours: 4}
 hold_s: 2.0
+
+# Approvals, applied when the step waits for one. Edit here (or ask Claude Code), push, then
+# run the notebook: no notebook edits. Keys are step keys; values are candidate ids.
+approvals:
+  spec: spec          # reviewed 2026-12-18
+  hero: a1c2          # stair right, full-height glazing, deck (2 storeys, not 3)

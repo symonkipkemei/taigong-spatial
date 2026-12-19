@@ -28,7 +28,8 @@ def make_runner(tmp_path, store):
             cfg[k] = v
         cfg_dir = tmp_path / "cfg"
         cfg_dir.mkdir(exist_ok=True)
-        shutil.copy(SAMPLES / "pilot-stages.yaml", cfg_dir / "pilot-stages.yaml")
+        if not (cfg_dir / "pilot-stages.yaml").exists():   # a test may have edited it
+            shutil.copy(SAMPLES / "pilot-stages.yaml", cfg_dir / "pilot-stages.yaml")
         path = cfg_dir / "run.yaml"
         path.write_text(yaml.safe_dump(cfg))
         return build_runner(str(path), store)

@@ -5,6 +5,7 @@ Used by both the CLI and the Colab notebook, so they run the same pipeline.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import List, Optional
 
@@ -77,4 +78,15 @@ def build_runner(config_path: str, store: ArtifactStore, runtime_override: Optio
     )
     runner = Runner(cfg, store, deps)
     runner.runtime = runtime  # exposed for the notebook (GPU name, unload)
+    runner.code_version = code_version(cfg_file.parent)
     return runner
+
+
+def code_version(folder: Path) -> str:
+    """Short git commit of the checkout the config lives in ("" outside git)."""
+    try:
+        out = subprocess.run(["git", "-C", str(folder), "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True, timeout=5)
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""

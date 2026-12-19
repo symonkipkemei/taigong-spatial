@@ -122,8 +122,9 @@ def test_respec_keeps_the_hero_and_restarts_a_failed_keyframe(make_runner, store
                                             for c in step.latest()}}))
     assert run.step("key:s02_openings").state is StepState.FAILED
 
-    text = (tmp_path / "cfg" / "pilot-stages.yaml").read_text().replace(
-        "Repaint all the containers", "Paint every container")
+    stages = tmp_path / "cfg" / "pilot-stages.yaml"   # the repo file is the source of truth
+    text = stages.read_text().replace("Repaint all the containers", "Paint every container")
+    stages.write_text(text)
     run = runner.respec(text)
     key = run.step("key:s02_openings")
     assert key.state is StepState.PENDING and key.attempts == 0 and not key.candidates
@@ -139,7 +140,7 @@ def test_respec_refuses_new_stage_ids(make_runner, tmp_path):
     runner = make_runner()
     runner.run(); runner.approve("spec"); runner.run()
     text = (tmp_path / "cfg" / "pilot-stages.yaml").read_text().replace("s02_openings", "s02_cuts")
-    with pytest.raises(ValueError, match="same stage ids"):
+    with pytest.raises(ValueError, match="new run_id"):
         runner.respec(text)
 
 
@@ -149,3 +150,46 @@ def test_retry_restarts_one_step_with_a_new_prompt(make_runner):
     run = runner.retry("key:s00_slab", prompt="Remove the containers.")
     step = run.step("key:s00_slab")
     assert step.state is StepState.PENDING and step.prompt == "Remove the containers."
+
+
+def test_stages_file_edits_reach_a_running_job(make_runner, store, tmp_path):
+    """A fix pushed to the stages file is picked up by the next run(), no notebook command."""
+    runner = make_runner()
+    runner.run(); runner.approve("spec"); runner.run(); runner.approve("hero", "a1c1")
+    stages = tmp_path / "cfg" / "pilot-stages.yaml"
+    stages.write_text(stages.read_text().replace("Repaint all the containers", "Paint every container"))
+    run = make_runner().run(max_steps=1)          # a new session after git pull
+    key = run.step("key:s02_openings")
+    assert key.candidates[0].prompt.startswith("Paint every container")
+    assert run.step("hero").chosen == "a1c1"
+    assert "Paint every container" in store.read_text("runs/container-fake-001/spec.yaml")
+    before = store.read_text("runs/container-fake-001/run.json")
+    make_runner().run(max_steps=0)                # unchanged file: nothing re-planned
+    assert store.read_text("runs/container-fake-001/run.json").count("Paint every") == before.count("Paint every")
+
+
+def test_stages_file_with_new_ids_stops_with_a_clear_error(make_runner, tmp_path):
+    runner = make_runner()
+    runner.run(); runner.approve("spec"); runner.run()
+    stages = tmp_path / "cfg" / "pilot-stages.yaml"
+    stages.write_text(stages.read_text().replace("s02_openings", "s02_cuts"))
+    with pytest.raises(ValueError, match="new run_id"):
+        make_runner().run()
+
+
+def test_approvals_in_the_run_config_need_no_notebook_command(make_runner, store):
+    runner = make_runner(approvals={"spec": "spec", "hero": "a1c1"})
+    run = runner.run()                      # spec and hero approved from the config, keeps going
+    assert run.step("spec").state is StepState.APPROVED
+    assert run.step("hero").chosen == "a1c1" and run.step("hero").state is StepState.APPROVED
+    assert run.final
+    log = store.read_text("runs/container-fake-001/log.txt")
+    assert "approved hero (a1c1) from the run config" in log
+    assert "key:s02_openings: approved" in log and "status:" in log
+
+
+def test_approval_of_an_unknown_candidate_is_a_clear_error(make_runner, store):
+    runner = make_runner(approvals={"spec": "spec", "hero": "a9c9"})
+    with pytest.raises(ValueError, match="no candidate 'a9c9'"):
+        runner.run()
+    assert "Traceback" in store.read_text("runs/container-fake-001/log.txt")

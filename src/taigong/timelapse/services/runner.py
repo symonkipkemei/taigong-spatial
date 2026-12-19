@@ -6,6 +6,7 @@ knows which model, host or store is behind them.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional
@@ -21,6 +22,7 @@ from ..models.run import Candidate, Run, Step, StepState
 from ..models.spec import Spec
 from ..models.usage import Prices, UsageRecord
 from . import candidate_loop
+from . import log as runlog
 from .checks.interfaces import Check, CheckContext, Media
 from .sources.interfaces import HERO, KeyframeSource, StageSource, keyframe_key
 from .usage.budget import over_budget
@@ -52,29 +54,46 @@ class Runner:
         self.runtime = None   # set by entry/wiring.py, for the notebook (GPU name, unload)
         self.dir = f"runs/{cfg.run_id}"
         self.inbox = f"inbox/{cfg.run_id}"
+        self.code_version = ""   # git commit, set by entry/wiring.py
+        self.log = runlog.attach(store, f"{self.dir}/log.txt")
 
     # --- public -----------------------------------------------------------------------------
 
     def run(self, max_steps: Optional[int] = None) -> Run:
         """Advance steps until one needs a human, fails, or the video is done."""
-        run = self.load()
-        self._apply_inbox(run)
-        done = 0
-        while max_steps is None or done < max_steps:
+        gpu = self.runtime.gpu() if hasattr(self.runtime, "gpu") else getattr(self.runtime, "name", "?")
+        self.log.info(f"--- run {self.cfg.run_id}: code {self.code_version or '?'}, {gpu}")
+        step = None
+        try:
+            run = self.load()
+            self._apply_inbox(run)
+            self._sync_spec(run)
+            done = 0
+            while max_steps is None or done < max_steps:
+                self._expand(run)
+                step = run.next_open()
+                if step is None:
+                    break
+                if self._approve_from_config(run, step):
+                    continue
+                t0 = time.monotonic()
+                self._advance(run, step)
+                self.save(run)
+                self._log_step(step, time.monotonic() - t0)
+                done += 1
+                if step.state is StepState.AWAITING_APPROVAL and step.key in self.cfg.approvals:
+                    continue                                 # approved in the run config
+                if step.state is not StepState.APPROVED:
+                    if step.state is StepState.AWAITING_JUDGEMENT:
+                        self._write_judge_request(run, step)
+                    break
             self._expand(run)
-            step = run.next_open()
-            if step is None:
-                break
-            self._advance(run, step)
             self.save(run)
-            done += 1
-            if step.state is not StepState.APPROVED:
-                if step.state is StepState.AWAITING_JUDGEMENT:
-                    self._write_judge_request(run, step)
-                break
-        self._expand(run)
-        self.save(run)
-        self.write_report(run)
+            self.write_report(run)
+        except Exception:
+            self.log.exception(f"error in step {step.key if step else '(before the first step)'}")
+            raise
+        self.log.info("status:\n" + self.status(run))
         return run
 
     def approve(self, key: str, candidate: Optional[str] = None) -> Run:
@@ -83,6 +102,7 @@ class Runner:
         self._approve(run, key, candidate)
         self._expand(run)
         self.save(run)
+        self.log.info(f"approved {key}" + (f" ({candidate})" if candidate else ""))
         return run
 
     def judge(self, key: str, candidate: str, passed: bool, reason: str = "") -> Run:
@@ -102,31 +122,15 @@ class Runner:
         if prompt:
             step.prompt = prompt
         self.save(run)
+        self.log.info(f"retry {key}: {step.prompt}")
         return run
 
     def respec(self, spec_text: str) -> Run:
-        """Replace the approved spec (same stage ids) in a running job: steps not yet approved
-        get the new prompts, and failed ones start again. Approved steps (the hero) are kept."""
+        """Replace the spec of a running job by hand. With a stages file (from_file) this
+        happens by itself on the next run: see _sync_spec."""
         run = self.load()
-        new = load_spec(spec_text)
-        old = self.spec(run)
-        if [s.id for s in new.stages] != [s.id for s in old.stages]:
-            raise ValueError("respec needs the same stage ids in the same order; start a new run "
-                             "(new run_id) to change the stages themselves")
-        self.store.write_text(f"{self.dir}/spec.yaml", dump_spec(new))
-        fresh = {s.key: s for s in self._plan(new)}
-        changed = []
-        for step in run.steps:
-            if step.key not in fresh or step.state is StepState.APPROVED or step.kind == "hero":
-                continue
-            plan = fresh[step.key]
-            if (step.prompt, step.expect) != (plan.prompt, plan.expect):
-                step.prompt, step.expect = plan.prompt, plan.expect
-                changed.append(step.key)
-            if step.state is StepState.FAILED:
-                _reset(step)
+        self._respec(run, load_spec(spec_text))
         self.save(run)
-        print("respec: new prompts for", ", ".join(changed) or "nothing")
         return run
 
     def load(self) -> Run:
@@ -260,6 +264,44 @@ class Runner:
 
     # --- plan -------------------------------------------------------------------------------
 
+    def _sync_spec(self, run: Run) -> None:
+        """If the stages file in the repo changed since the spec was written, apply it."""
+        if not self.deps.stage_source.tracks_file or run.step("spec").chosen is None:
+            return
+        new = self.deps.stage_source.stages(self.cfg.brief)
+        if new is not None and new != self.spec(run):
+            self._respec(run, new)
+            self.save(run)
+
+    def _respec(self, run: Run, new: Spec) -> None:
+        """Same stage ids only. Steps not yet approved get the new prompts; a changed step that
+        had failed starts again. Approved steps (the hero) are kept."""
+        old = self.spec(run)
+        if [s.id for s in new.stages] != [s.id for s in old.stages]:
+            raise ValueError(
+                f"the stage ids changed ({[s.id for s in old.stages]} → "
+                f"{[s.id for s in new.stages]}); a running job can only take new wording. "
+                f"Set a new run_id in the run config to start over with these stages.")
+        self.store.write_text(f"{self.dir}/spec.yaml", dump_spec(new))
+        if not run.has(HERO):                    # not planned yet: the plan will use the new spec
+            self.log.info("spec: updated from the stages file")
+            return
+        fresh = {s.key: s for s in self._plan(new)}
+        changed = []
+        for step in run.steps:
+            if step.key not in fresh or step.state is StepState.APPROVED or step.kind == "hero":
+                continue
+            plan = fresh[step.key]
+            if (step.prompt, step.expect) != (plan.prompt, plan.expect):
+                step.prompt, step.expect = plan.prompt, plan.expect
+                changed.append(step.key)
+                if step.state is StepState.FAILED:
+                    _reset(step)
+        self.log.info("spec: updated from the stages file; new prompts for "
+                      + (", ".join(changed) or "nothing"))
+        for key in changed:
+            self.log.info(f"  {key}: {run.step(key).prompt}")
+
     def _expand(self, run: Run) -> None:
         """Once the spec is approved, add every later step (only once)."""
         if run.has(HERO) or run.step("spec").state is not StepState.APPROVED:
@@ -316,6 +358,23 @@ class Runner:
             return
         step.state, step.note = StepState.APPROVED, ""
 
+    def _approve_from_config(self, run: Run, step: Step) -> bool:
+        """Apply `approvals:` from the run config to a step that is waiting for approval."""
+        if step.state is not StepState.AWAITING_APPROVAL or step.key not in self.cfg.approvals:
+            return False
+        if step.kind == "spec" and step.chosen is None:
+            return False                         # the spec is not written yet (inbox)
+        value = self.cfg.approvals[step.key]
+        candidate = None if value is True or value == step.key == "spec" else str(value)
+        if candidate and not any(c.id == candidate for c in step.candidates):
+            raise ValueError(f"approvals: {step.key} has no candidate {candidate!r} "
+                             f"(has {[c.id for c in step.candidates]})")
+        self._approve(run, step.key, candidate)
+        self.save(run)
+        self.log.info(f"approved {step.key}" + (f" ({candidate})" if candidate else "")
+                      + " from the run config")
+        return True
+
     def _judge(self, step: Step, cid: str, passed: bool, reason: str) -> None:
         for r in step.candidate(cid).checks:
             if r.passed is None:
@@ -336,7 +395,18 @@ class Runner:
                 self._expand(run)
                 self._approve(run, item["step"], item.get("approve") or None)
             run.inbox_done.append(rel)
+            self.log.info(f"inbox {rel}: " + ", ".join(
+                f"{cid}={'pass' if v.get('pass') else 'fail'} ({v.get('reason', '')})"
+                for cid, v in (item.get("verdicts") or {}).items()) + (" approve" if "approve" in item else ""))
         self.save(run)
+
+    def _log_step(self, step: Step, seconds: float) -> None:
+        self.log.info(f"{step.key}: {step.state.value}, attempt {step.attempts}, {seconds:.0f}s"
+                      + (f" - {step.note}" if step.note else ""))
+        for c in step.latest():
+            checks = "; ".join(f"{r.name}={'wait' if r.passed is None else r.passed} ({r.reason})"
+                               for r in c.checks)
+            self.log.info(f"  {c.id} seed {c.seed}: {checks or 'no checks'}")
 
     def _write_judge_request(self, run: Run, step: Step) -> None:
         waiting = [c for c in step.latest() if c.pending]

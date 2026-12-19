@@ -63,6 +63,7 @@ def config_from_dict(d: Dict[str, Any]) -> RunConfig:
     budget = d.get("budget") or {}
     extra = {k: d[k] for k in ("fps", "seed", "prices", "dusk", "dusk_instruction",
                                "ending_motion", "hold_s", "audio") if k in d}
+    extra["approvals"] = {str(k): v for k, v in (d.get("approvals") or {}).items()}
     return RunConfig(
         run_id=str(d["run_id"]),
         brief=" ".join(str(d.get("brief", "")).split()),

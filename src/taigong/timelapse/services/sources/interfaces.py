@@ -21,6 +21,10 @@ def keyframe_key(spec: Spec, index: int) -> str:
 
 
 class StageSource(ABC):
+    # True when the spec is a file in the repo: edits to it (pulled into Colab) are applied to a
+    # running job on its next run, so fixes travel through git instead of notebook commands.
+    tracks_file: bool = False
+
     @abstractmethod
     def stages(self, brief: str) -> Optional[Spec]:
         """The build sequence for the brief, or None while it is being written elsewhere (inbox)."""
