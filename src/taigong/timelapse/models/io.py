@@ -17,7 +17,8 @@ from .usage import Prices, UsageRecord
 
 def spec_from_dict(d: Dict[str, Any]) -> Spec:
     stages = [
-        Stage(id=str(s["id"]), adds=str(s["adds"]).strip(), motion=(s.get("motion") or None))
+        Stage(id=str(s["id"]), adds=str(s["adds"]).strip(), motion=(s.get("motion") or None),
+              undo=(" ".join(str(s["undo"]).split()) if s.get("undo") else None))
         for s in d["stages"]
     ]
     return Spec(camera=" ".join(str(d.get("camera", "")).split()), stages=stages,
@@ -26,7 +27,8 @@ def spec_from_dict(d: Dict[str, Any]) -> Spec:
 
 def spec_to_dict(spec: Spec) -> Dict[str, Any]:
     return {"camera": spec.camera, "style": spec.style,
-            "stages": [{"id": s.id, "adds": s.adds, "motion": s.motion} for s in spec.stages]}
+            "stages": [{"id": s.id, "adds": s.adds, "motion": s.motion,
+                        **({"undo": s.undo} if s.undo else {})} for s in spec.stages]}
 
 
 def load_spec(text: str) -> Spec:

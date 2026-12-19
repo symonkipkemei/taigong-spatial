@@ -13,6 +13,13 @@ KEEP = ("Keep the camera, framing, lighting, sky, terrain, vegetation and every 
         "exactly as they are.")
 
 
+def undo_instruction(stage) -> str:
+    """The edit that takes this stage away. Write `undo` in the spec when "Remove {adds}" reads
+    badly to an editor (a colour change cannot be "removed"; several changes need verbs)."""
+    text = stage.undo or f"Remove {stage.adds}."
+    return text if text.endswith(".") else text + "."
+
+
 class BackwardEditChain(KeyframeSource):
     def __init__(self, editor: ImageEdit) -> None:
         self.editor = editor
@@ -24,7 +31,7 @@ class BackwardEditChain(KeyframeSource):
             steps.append(Step(
                 key=keyframe_key(spec, i), kind="keyframe", stage=here.id,
                 inputs={"source": keyframe_key(spec, i + 1)},
-                prompt=f"Remove {after.adds}. {KEEP}",
+                prompt=f"{undo_instruction(after)} {KEEP}",
                 expect=(f"Construction state '{here.id}': {here.adds}. "
                         f"It must NOT show: {after.adds}."),
             ))

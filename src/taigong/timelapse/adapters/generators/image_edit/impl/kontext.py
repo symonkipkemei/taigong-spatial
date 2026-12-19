@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import Dict
 
 from ....runtime.interfaces import Runtime
@@ -28,7 +29,13 @@ class Kontext(ImageEdit):
 
     def edit(self, image_path: str, instruction: str, seed: int, width: int, height: int,
              out_path: str) -> GenOutput:
-        img = self._pipe()(image=du.load_rgb(image_path), prompt=instruction,
-                           guidance_scale=self.guidance, num_inference_steps=self.steps,
-                           generator=du.generator(seed)).images[0]
+        pipe = self._pipe()
+        # Edit at our exact size. By default Kontext snaps the input to one of its preferred
+        # resolutions; 768×1344 is not one, so the result came back zoomed and shifted.
+        size = dict(width=width, height=height)
+        if "_auto_resize" in inspect.signature(pipe.__call__).parameters:
+            size["_auto_resize"] = False
+        img = pipe(image=du.load_rgb(image_path, width, height), prompt=instruction,
+                   guidance_scale=self.guidance, num_inference_steps=self.steps,
+                   generator=du.generator(seed), **size).images[0]
         return GenOutput(du.save_png(img, out_path, width, height), images=1)

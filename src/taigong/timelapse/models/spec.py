@@ -11,6 +11,8 @@ class Stage:
     id: str
     adds: str                     # what changes compared with the previous stage
     motion: Optional[str] = None  # prompt for the clip that leads INTO this stage
+    undo: Optional[str] = None    # edit instruction that turns this stage back into the previous
+                                  # one (keyframe chain); default: "Remove {adds}"
 
 
 @dataclass(frozen=True)

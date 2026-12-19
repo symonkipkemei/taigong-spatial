@@ -103,3 +103,49 @@ def test_budget_stop_and_override(make_runner, store):
 def test_unknown_impl_is_a_clear_error(make_runner):
     with pytest.raises(ValueError, match="unknown video_gen"):
         make_runner(video_gen="sora9000")
+
+
+def test_respec_keeps_the_hero_and_restarts_a_failed_keyframe(make_runner, store, tmp_path):
+    runner = make_runner(llm={"spec_writer": "fake", "judge": "manual", "fixer": "manual"})
+    runner.run(); runner.approve("spec"); runner.run(); runner.approve("hero", "a1c1")
+    run = runner.run()                                        # keyframe waits for the judge
+    store.write_text("inbox/container-fake-001/v1.json", json.dumps(
+        {"step": "key:s02_openings", "verdicts": {"a1c0": {"pass": False, "reason": "no change"},
+                                                   "a1c1": {"pass": False, "reason": "no change"}}}))
+    for _ in range(3):                                        # every retry rejected too
+        run = runner.run()
+        step = run.step("key:s02_openings")
+        if step.state is StepState.FAILED:
+            break
+        store.write_text(f"inbox/container-fake-001/v{step.attempts}x.json", json.dumps(
+            {"step": step.key, "verdicts": {c.id: {"pass": False, "reason": "no change"}
+                                            for c in step.latest()}}))
+    assert run.step("key:s02_openings").state is StepState.FAILED
+
+    text = (tmp_path / "cfg" / "pilot-stages.yaml").read_text().replace(
+        "Repaint all the containers", "Paint every container")
+    run = runner.respec(text)
+    key = run.step("key:s02_openings")
+    assert key.state is StepState.PENDING and key.attempts == 0 and not key.candidates
+    assert key.prompt.startswith("Paint every container")
+    assert run.step("hero").chosen == "a1c1" and run.step("hero").state is StepState.APPROVED
+    assert "Paint every container" in store.read_text("runs/container-fake-001/spec.yaml")
+
+    run = runner.run()                                        # goes again with the new prompt
+    assert run.step("key:s02_openings").candidates[0].prompt.startswith("Paint every container")
+
+
+def test_respec_refuses_new_stage_ids(make_runner, tmp_path):
+    runner = make_runner()
+    runner.run(); runner.approve("spec"); runner.run()
+    text = (tmp_path / "cfg" / "pilot-stages.yaml").read_text().replace("s02_openings", "s02_cuts")
+    with pytest.raises(ValueError, match="same stage ids"):
+        runner.respec(text)
+
+
+def test_retry_restarts_one_step_with_a_new_prompt(make_runner):
+    runner = make_runner()
+    run = _through_approvals(runner)
+    run = runner.retry("key:s00_slab", prompt="Remove the containers.")
+    step = run.step("key:s00_slab")
+    assert step.state is StepState.PENDING and step.prompt == "Remove the containers."

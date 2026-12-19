@@ -91,6 +91,44 @@ class Runner:
         self.save(run)
         return run
 
+    def retry(self, key: str, prompt: Optional[str] = None) -> Run:
+        """Start a step again from scratch (after it failed, or to redo it), optionally with a
+        new prompt. Its old candidate files are overwritten; their cost stays in usage.jsonl."""
+        run = self.load()
+        step = run.step(key)
+        if step.kind in ("spec", "stitch"):
+            raise ValueError(f"{key} cannot be retried")
+        _reset(step)
+        if prompt:
+            step.prompt = prompt
+        self.save(run)
+        return run
+
+    def respec(self, spec_text: str) -> Run:
+        """Replace the approved spec (same stage ids) in a running job: steps not yet approved
+        get the new prompts, and failed ones start again. Approved steps (the hero) are kept."""
+        run = self.load()
+        new = load_spec(spec_text)
+        old = self.spec(run)
+        if [s.id for s in new.stages] != [s.id for s in old.stages]:
+            raise ValueError("respec needs the same stage ids in the same order; start a new run "
+                             "(new run_id) to change the stages themselves")
+        self.store.write_text(f"{self.dir}/spec.yaml", dump_spec(new))
+        fresh = {s.key: s for s in self._plan(new)}
+        changed = []
+        for step in run.steps:
+            if step.key not in fresh or step.state is StepState.APPROVED or step.kind == "hero":
+                continue
+            plan = fresh[step.key]
+            if (step.prompt, step.expect) != (plan.prompt, plan.expect):
+                step.prompt, step.expect = plan.prompt, plan.expect
+                changed.append(step.key)
+            if step.state is StepState.FAILED:
+                _reset(step)
+        self.save(run)
+        print("respec: new prompts for", ", ".join(changed) or "nothing")
+        return run
+
     def load(self) -> Run:
         rel = f"{self.dir}/run.json"
         if self.store.exists(rel):
@@ -226,7 +264,10 @@ class Runner:
         """Once the spec is approved, add every later step (only once)."""
         if run.has(HERO) or run.step("spec").state is not StepState.APPROVED:
             return
-        spec = self.spec(run)
+        run.steps += self._plan(self.spec(run))
+
+    def _plan(self, spec: Spec) -> List[Step]:
+        """Every step after the spec, from the spec and the config."""
         final = spec.final
         steps: List[Step] = [Step(
             key=HERO, kind="hero", stage=final.id,
@@ -258,7 +299,7 @@ class Runner:
                               inputs={"first": HERO, "last": "dusk", "prev_clip": prev},
                               prompt=self.cfg.ending_motion, expect="Ends on the dusk image"))
         steps.append(Step(key="stitch", kind="stitch"))
-        run.steps += steps
+        return steps
 
     # --- human input ------------------------------------------------------------------------
 
@@ -317,3 +358,8 @@ class Runner:
         if not rel:
             raise ValueError("input step has no chosen output yet")
         return str(self.store.path(rel))
+
+
+def _reset(step: Step) -> None:
+    step.state, step.note = StepState.PENDING, ""
+    step.candidates, step.chosen, step.attempts, step.chained = [], None, 0, False

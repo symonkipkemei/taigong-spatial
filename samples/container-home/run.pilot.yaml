@@ -33,7 +33,8 @@ steps:
   keyframe:
     candidates: 2
     retries: 2
-    checks: [pixel_diff, vlm_judge]
+    # a repaint changes half the frame; edge drift (framing) is the strict part
+    checks: [{impl: pixel_diff, options: {max_changed: 0.6}}, vlm_judge]
   dusk:
     candidates: 2
     checks: [pixel_diff]

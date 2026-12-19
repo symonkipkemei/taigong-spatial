@@ -32,6 +32,7 @@ def test_config_parses_pilot_and_fake():
     pilot = io.load_config((SAMPLES / "run.pilot.yaml").read_text())
     assert pilot.video_gen.options == {"steps": 30}
     assert [c.impl for c in pilot.policy("keyframe").checks] == ["pixel_diff", "vlm_judge"]
+    assert pilot.policy("keyframe").checks[0].options == {"max_changed": 0.6}
     assert pilot.policy("clip").checks[0].options == {"min_ssim": 0.6}
 
 
@@ -63,3 +64,13 @@ def test_offload_mode_from_gpu_size():
     assert offload_mode(False, "flux", 22.5) == "none"
     with pytest.raises(ValueError):
         offload_mode("yes", "flux", 40.0)
+
+
+def test_stage_undo_round_trips_and_drives_the_edit_prompt():
+    from taigong.timelapse.services.sources.backward_edit_chain import undo_instruction
+    spec = io.load_spec((SAMPLES / "pilot-stages.yaml").read_text())
+    final = spec.final
+    assert final.undo.startswith("Repaint all the containers") and "\n" not in final.undo
+    assert io.load_spec(io.dump_spec(spec)) == spec
+    assert undo_instruction(final) == final.undo
+    assert undo_instruction(spec.stages[0]).startswith("Remove a finished grey concrete slab")
