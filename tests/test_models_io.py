@@ -30,7 +30,9 @@ def test_config_parses_pilot_and_fake():
         cfg = io.load_config((SAMPLES / name).read_text())
         assert set(cfg.llm) == {"spec_writer", "judge", "fixer"}
     pilot = io.load_config((SAMPLES / "run.pilot.yaml").read_text())
-    assert pilot.video_gen.options == {"steps": 30}
+    assert pilot.video_gen.options["steps"] == 4 and pilot.video_gen.options["guidance"] == 1.0
+    assert pilot.video_gen.options["loras"][0]["path"].startswith("hf://lightx2v/")
+    assert pilot.policy("clip").min_gpu_gb == 20
     assert [c.impl for c in pilot.policy("keyframe").checks] == ["pixel_diff", "vlm_judge"]
     assert pilot.policy("keyframe").checks[0].options == {"max_changed": 0.6}
     assert pilot.policy("clip").checks[0].options == {"min_ssim": 0.6}
@@ -74,3 +76,15 @@ def test_stage_undo_round_trips_and_drives_the_edit_prompt():
     assert io.load_spec(io.dump_spec(spec)) == spec
     assert undo_instruction(final) == final.undo
     assert undo_instruction(spec.stages[0]).startswith("Remove a finished grey concrete slab")
+
+
+def test_memory_plan_fits_the_l4():
+    from taigong.timelapse.adapters.generators.diffusers_util import memory_plan
+    l4, a100 = 23.7, 42.9
+    assert memory_plan("auto", "auto", "flux", l4) == (True, "model")      # was sequential
+    assert memory_plan("auto", "auto", "wan14b", l4) == (True, "model")
+    assert memory_plan("auto", "auto", "flux", a100) == (False, "none")    # full precision on A100
+    assert memory_plan("auto", "auto", "wan14b", a100) == (False, "model")
+    assert memory_plan("auto", False, "wan14b", l4) == (False, "sequential")
+    with pytest.raises(ValueError):
+        memory_plan("auto", "yes", "flux", l4)

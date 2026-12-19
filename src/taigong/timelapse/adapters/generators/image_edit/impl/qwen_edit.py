@@ -17,9 +17,9 @@ from ..interfaces import ImageEdit
 
 class QwenEdit(ImageEdit):
     def __init__(self, runtime: Runtime, model: str = "Qwen/Qwen-Image-Edit-2511",
-                 steps: int = 40, cfg: float = 4.0, offload="auto") -> None:
+                 steps: int = 40, cfg: float = 4.0, offload="auto", fp8="auto") -> None:
         self.runtime, self.model = runtime, model or "Qwen/Qwen-Image-Edit-2511"
-        self.steps, self.cfg, self.offload = steps, cfg, offload
+        self.steps, self.cfg, self.offload, self.fp8 = steps, cfg, offload, fp8
         self._plus = True
 
     def describe(self) -> Dict[str, str]:
@@ -32,7 +32,7 @@ class QwenEdit(ImageEdit):
             if cls is None:
                 cls, self._plus = diffusers.QwenImageEditPipeline, False
             pipe = cls.from_pretrained(self.model, torch_dtype=du.torch_mod().bfloat16)
-            return du.place(pipe, self.runtime, self.offload, "qwen_edit")
+            return du.place(pipe, self.runtime, self.offload, "qwen_edit", self.fp8)
         return self.runtime.load(f"qwen_edit:{self.model}", load)
 
     def edit(self, image_path: str, instruction: str, seed: int, width: int, height: int,

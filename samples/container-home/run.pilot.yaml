@@ -13,8 +13,17 @@ image_edit: {impl: kontext,   model: black-forest-labs/FLUX.1-Kontext-dev}
 video_gen:
   impl: wan_flf2v
   model: Wan-AI/Wan2.1-FLF2V-14B-720P-diffusers
-  options: {steps: 30}          # offload: auto (from GPU size); or none / model / sequential
-  # options: {steps: 30, lora: /content/drive/MyDrive/taigong-spatial/loras/construction_50_epochs.safetensors}
+  # L4 setup (22 GB): fp8 weights + model offload are picked automatically (fp8/offload:
+  # auto); the lightx2v step-distill LoRA cuts 30 steps x 2 (guidance) to 4 steps x 1.
+  # To verify on the first clip: the LoRA was trained on Wan I2V 480p, this is FLF2V; and
+  # flow_shift 5.0. Without the LoRA: steps 30, guidance 5.5, no flow_shift (hours on an L4).
+  options:
+    steps: 4
+    guidance: 1.0
+    flow_shift: 5.0
+    loras:
+      - {path: "hf://lightx2v/Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v/loras/Wan21_I2V_14B_lightx2v_cfg_step_distill_lora_rank64.safetensors", scale: 1.0}
+      # - {path: /content/drive/MyDrive/taigong-spatial/loras/construction_50_epochs.safetensors, scale: 0.8}
 runtime: colab
 
 llm:                       # manual = the runner pauses and Claude Code answers through the inbox
@@ -39,11 +48,11 @@ steps:
     candidates: 2
     checks: [pixel_diff]
   clip:
-    candidates: 2
+    candidates: 1         # L4: one clip per stage; the first clip shows time and quality
     retries: 0
     checks: [{impl: end_frame_ssim, options: {min_ssim: 0.6}}]
     chain_on_fail: true
-    min_gpu_gb: 40        # Wan 14B: stop here on an L4 instead of crawling for hours
+    min_gpu_gb: 20        # fp8 Wan needs about 15 GB + activations: an L4 is enough, a T4 is not
 
 budget: {usd: 10, gpu_hours: 4}
 hold_s: 2.0
