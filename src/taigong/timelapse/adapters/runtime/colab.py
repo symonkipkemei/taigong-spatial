@@ -33,6 +33,9 @@ class ColabRuntime(Runtime):
         p = self._torch.cuda.get_device_properties(0)
         return f"{p.name} ({p.total_memory / 2**30:.0f} GB)"
 
+    def gpu_gb(self) -> float:
+        return self._torch.cuda.get_device_properties(0).total_memory / 1e9
+
     def load(self, key: str, factory: Callable[[], Any]) -> Any:
         if key not in self._cache:
             self.unload()

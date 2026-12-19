@@ -43,6 +43,7 @@ steps:
     retries: 0
     checks: [{impl: end_frame_ssim, options: {min_ssim: 0.6}}]
     chain_on_fail: true
+    min_gpu_gb: 40        # Wan 14B: stop here on an L4 instead of crawling for hours
 
 budget: {usd: 10, gpu_hours: 4}
 hold_s: 2.0

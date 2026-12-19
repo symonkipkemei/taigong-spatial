@@ -193,3 +193,23 @@ def test_approval_of_an_unknown_candidate_is_a_clear_error(make_runner, store):
     with pytest.raises(ValueError, match="no candidate 'a9c9'"):
         runner.run()
     assert "Traceback" in store.read_text("runs/container-fake-001/log.txt")
+
+
+def test_clips_wait_for_a_big_enough_gpu(make_runner):
+    """On a 22 GB L4 the run stops before the first clip; on a bigger GPU it carries on."""
+    import yaml
+    from conftest import SAMPLES
+    steps = yaml.safe_load((SAMPLES / "run.local-fake.yaml").read_text())["steps"]
+    steps["clip"]["min_gpu_gb"] = 40
+    runner = make_runner(steps=steps, approvals={"spec": "spec", "hero": "a1c0"})
+    runner.runtime.gpu_gb = lambda: 23.7
+    run = runner.run()
+    clip = run.step("clip:s01_containers")
+    assert clip.state is StepState.AWAITING_APPROVAL and clip.note.startswith("gpu:")
+    assert run.step("key:s00_slab").state is StepState.APPROVED and run.step("dusk").state is StepState.APPROVED
+    assert not clip.candidates
+
+    runner = make_runner(steps=steps, approvals={"spec": "spec", "hero": "a1c0"})
+    runner.runtime.gpu_gb = lambda: 42.9                     # switched to an A100
+    run = runner.run()
+    assert run.final

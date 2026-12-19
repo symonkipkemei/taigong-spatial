@@ -55,6 +55,7 @@ def _policy(v: Dict[str, Any]) -> StepPolicy:
         checks=[_ref(c) for c in v.get("checks", [])],
         approval=bool(v.get("approval", False)),
         chain_on_fail=bool(v.get("chain_on_fail", False)),
+        min_gpu_gb=float(v.get("min_gpu_gb", 0.0)),
     )
 
 

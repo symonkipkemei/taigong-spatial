@@ -24,6 +24,7 @@ class StepPolicy:
     checks: List[ImplRef] = field(default_factory=list)
     approval: bool = False   # pause for a human pick after the checks pass
     chain_on_fail: bool = False  # clips: keep the best failing candidate and chain from its last frame
+    min_gpu_gb: float = 0.0  # stop before this step on a smaller GPU (Wan 14B on an L4 takes hours)
 
 
 @dataclass(frozen=True)

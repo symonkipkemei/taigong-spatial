@@ -46,6 +46,7 @@ class Deps:
 
 EXT = {"hero": "png", "keyframe": "png", "dusk": "png", "clip": "mp4"}
 BUDGET_OVERRIDE = "budget: approved over the cap for this step"
+GPU_WAIT = "gpu:"
 
 
 class Runner:
@@ -163,9 +164,13 @@ class Runner:
         if step.state is StepState.AWAITING_APPROVAL and step.note.startswith("budget:") \
                 and step.chosen is None:
             step.state = StepState.PENDING          # re-check: the cap may have been raised
+        if step.state is StepState.AWAITING_APPROVAL and step.note.startswith(GPU_WAIT):
+            step.state = StepState.PENDING          # re-check: the runtime may be bigger now
         if step.kind == "spec" and step.state is StepState.AWAITING_APPROVAL and step.chosen is None:
             step.state = StepState.PENDING          # re-check: the spec may be in the inbox now
         if step.state is StepState.AWAITING_APPROVAL:
+            return
+        if self._gpu_too_small(step):
             return
         if step.kind == "spec":
             self._spec_step(step)
@@ -173,6 +178,16 @@ class Runner:
             self._stitch_step(run, step)
         else:
             self._generate_step(run, step)
+
+    def _gpu_too_small(self, step: Step) -> bool:
+        need = self.cfg.policy(step.kind).min_gpu_gb
+        have = self.runtime.gpu_gb() if hasattr(self.runtime, "gpu_gb") else 0.0
+        if not need or not have or have >= need:      # 0 = no GPU here (fakes, tests): no guard
+            return False
+        step.state = StepState.AWAITING_APPROVAL
+        step.note = (f"{GPU_WAIT} needs a GPU with at least {need:.0f} GB, this one has "
+                     f"{have:.0f} GB. Switch the runtime (A100) and run again")
+        return True
 
     def _spec_step(self, step: Step) -> None:
         spec = self.deps.stage_source.stages(self.cfg.brief)
