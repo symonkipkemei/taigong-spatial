@@ -186,7 +186,7 @@ class Runner:
             return False
         step.state = StepState.AWAITING_APPROVAL
         step.note = (f"{GPU_WAIT} needs a GPU with at least {need:.0f} GB, this one has "
-                     f"{have:.0f} GB. Switch the runtime (A100) and run again")
+                     f"{have:.0f} GB. Switch the runtime to L4 (or A100) and run again")
         return True
 
     def _spec_step(self, step: Step) -> None:
