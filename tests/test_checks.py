@@ -89,3 +89,29 @@ def test_vlm_judge_fake_and_manual(tmp_path):
     assert len(llm.calls[0]["images"]) == 2 and llm.calls[0]["schema"]["required"]
     pending = VlmJudge(ManualLlm()).run(cand, _ctx(img, img))
     assert pending.passed is None
+
+
+def test_framing_passes_a_relight_and_fails_a_moved_frame(tmp_path):
+    import numpy as np
+    from PIL import Image
+    from taigong.timelapse.adapters.media import MediaOps
+    from taigong.timelapse.models.run import Candidate
+    from taigong.timelapse.services.checks.framing import Framing
+    from taigong.timelapse.services.checks.interfaces import CheckContext
+    rng = np.random.default_rng(0)
+    scene = np.zeros((672, 384, 3), np.uint8) + 200
+    for _ in range(40):                                   # boxes = a building's outlines
+        y, x = rng.integers(0, 600), rng.integers(0, 330)
+        scene[y:y + 60, x:x + 40] = rng.integers(0, 255, 3)
+    paths = {}
+    for name, img in {"ref": scene,
+                      "dusk": (scene * np.array([0.9, 0.5, 0.3])).astype(np.uint8),   # relit
+                      "moved": np.roll(scene, (12, 9), axis=(0, 1))}.items():
+        paths[name] = str(tmp_path / f"{name}.png"); Image.fromarray(img).save(paths[name])
+    check = Framing()
+    def run(name):
+        ctx = CheckContext(step=None, candidate_path=paths[name], reference_path=paths["ref"], media=MediaOps())
+        return check.run(Candidate(id=name, path="", seed=0, prompt="", attempt=1), ctx)
+    assert run("dusk").passed is True
+    moved = run("moved")
+    assert moved.passed is False and "framing moved" in moved.reason

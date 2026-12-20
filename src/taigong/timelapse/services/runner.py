@@ -374,8 +374,13 @@ class Runner:
         step.state, step.note = StepState.APPROVED, ""
 
     def _approve_from_config(self, run: Run, step: Step) -> bool:
-        """Apply `approvals:` from the run config to a step that is waiting for approval."""
-        if step.state is not StepState.AWAITING_APPROVAL or step.key not in self.cfg.approvals:
+        """Apply `approvals:` from the run config to a step that is waiting for approval, or to a
+        failed step whose candidate a person looked at and accepts (overriding its checks)."""
+        if step.key not in self.cfg.approvals:
+            return False
+        if step.state is StepState.FAILED:
+            return self._override_failed(run, step, self.cfg.approvals[step.key])
+        if step.state is not StepState.AWAITING_APPROVAL:
             return False
         if step.kind == "spec" and step.chosen is None:
             return False                         # the spec is not written yet (inbox)
@@ -388,6 +393,16 @@ class Runner:
         self.save(run)
         self.log.info(f"approved {step.key}" + (f" ({candidate})" if candidate else "")
                       + " from the run config")
+        return True
+
+    def _override_failed(self, run: Run, step: Step, value) -> bool:
+        if value is True or not any(c.id == str(value) for c in step.candidates):
+            raise ValueError(f"approvals: {step.key} failed; name the candidate to accept "
+                             f"(one of {[c.id for c in step.candidates]})")
+        step.chosen, step.state = str(value), StepState.APPROVED
+        step.note = "accepted in the run config over its failed checks"
+        self.save(run)
+        self.log.info(f"approved {step.key} ({value}) from the run config, over its failed checks")
         return True
 
     def _judge(self, step: Step, cid: str, passed: bool, reason: str) -> None:

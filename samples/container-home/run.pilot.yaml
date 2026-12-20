@@ -46,7 +46,7 @@ steps:
     checks: [{impl: pixel_diff, options: {max_changed: 0.6}}, vlm_judge]
   dusk:
     candidates: 2
-    checks: [pixel_diff]
+    checks: [framing]     # relighting changes every pixel's colour: check outlines, not colours
   clip:
     candidates: 1         # L4: one clip per stage; the first clip shows time and quality
     retries: 0
@@ -62,3 +62,5 @@ hold_s: 2.0
 approvals:
   spec: spec          # reviewed 2026-12-18
   hero: a1c2          # stair right, full-height glazing, deck (2 storeys, not 3)
+  dusk: a1c0          # framing matches the hero (a1c1 moved, two suns); failed only the old
+                      # pixel_diff check, which a relight always fails

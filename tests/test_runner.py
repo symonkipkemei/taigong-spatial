@@ -213,3 +213,26 @@ def test_clips_wait_for_a_big_enough_gpu(make_runner):
     runner.runtime.gpu_gb = lambda: 42.9                     # switched to an A100
     run = runner.run()
     assert run.final
+
+
+def test_a_failed_step_can_be_accepted_in_the_run_config(make_runner, store):
+    runner = make_runner(llm={"spec_writer": "fake", "judge": "manual", "fixer": "manual"})
+    runner.run(); runner.approve("spec"); runner.run(); runner.approve("hero", "a1c1")
+    runner.run()                                              # keyframe waits for the judge
+    store.write_text("inbox/container-fake-001/v.json", json.dumps(
+        {"step": "key:s02_openings", "verdicts": {"a1c0": {"pass": False, "reason": "x"},
+                                                   "a1c1": {"pass": False, "reason": "x"}}}))
+    for i in range(3):
+        run = runner.run()
+        step = run.step("key:s02_openings")
+        if step.state is StepState.FAILED:
+            break
+        store.write_text(f"inbox/container-fake-001/w{i}.json", json.dumps(
+            {"step": step.key, "verdicts": {c.id: {"pass": False, "reason": "x"} for c in step.latest()}}))
+    assert run.step("key:s02_openings").state is StepState.FAILED
+    runner = make_runner(llm={"spec_writer": "fake", "judge": "manual", "fixer": "manual"},
+                         approvals={"key:s02_openings": "a1c0"})
+    run = runner.run(max_steps=1)
+    assert run.step("key:s02_openings").state is StepState.APPROVED
+    assert run.step("key:s02_openings").chosen == "a1c0"
+    assert "over its failed checks" in store.read_text("runs/container-fake-001/log.txt")
