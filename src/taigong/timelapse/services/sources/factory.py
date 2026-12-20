@@ -8,8 +8,8 @@ from ...adapters.generators.image_edit.interfaces import ImageEdit
 from ...adapters.llm.interfaces import Llm
 from ...models.config import ImplRef
 from ...models.io import load_spec
-from .backward_edit_chain import BackwardEditChain
-from .from_brief import FromBrief
+from .generative.backward_edit_chain import BackwardEditChain
+from .generative.from_brief import FromBrief
 from .from_file import FromFile
 from .interfaces import KeyframeSource, StageSource
 

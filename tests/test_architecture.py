@@ -71,3 +71,12 @@ def test_core_does_not_need_gpu_packages():
             names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""]
             assert not any(x.split(".")[0] in ("torch", "diffusers", "transformers", "anthropic")
                            for x in names), f"{f.relative_to(PKG)} imports a GPU/API package at top level"
+
+
+def test_generative_and_structured_sources_are_separate():
+    """Track A (generative/) and Track B (structured/) share only the sources' interfaces."""
+    root = PKG / "services" / "sources"
+    for track, other in (("generative", "structured"), ("structured", "generative")):
+        for f in (root / track).rglob("*.py"):
+            for mod in _imports(f):
+                assert not mod.startswith(f"services.sources.{other}"), f"{f.relative_to(PKG)} imports {mod}"

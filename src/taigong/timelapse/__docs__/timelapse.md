@@ -22,6 +22,15 @@ it spatially grounded so the construction sequence comes from a model, not from 
 | `adapters/` | I/O: generators, LLMs, runtimes, store, media, `metered.py`, `stitch.py` |
 | `entry/` | `wiring.py` (builds everything from run.yaml), `cli.py`; the notebook calls the same wiring |
 
+**Generative vs structured.** Code that makes content with a model (an LLM writes the stages,
+an image editor removes them) is *generative*, Track A. Code that derives it from geometry
+(stages from the assembly model, keyframes from a Blender render) is *structured*, Track B.
+The folders say which is which; everything else is shared by both tracks:
+
+| Where | Generative (Track A) | Structured (Track B) | Shared |
+|---|---|---|---|
+| `services/sources/` | `generative/`: `from_brief`, `backward_edit_chain` | `structured/` | `interfaces`, `factory`, `from_file` |
+
 **Extension points** (one file + one factory branch + one line in run.yaml):
 
 | Family | Built | Later |

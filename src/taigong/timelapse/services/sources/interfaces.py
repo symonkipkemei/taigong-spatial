@@ -1,7 +1,8 @@
 """Where the build sequence and the keyframes come from — the two Track B extension points.
 
-Track A: FromBrief / FromFile + BackwardEditChain.
-Track B (later): FromAssemblyModel + ControlPassRender. The runner does not change.
+Track A (generative/): FromBrief + BackwardEditChain.
+Track B (structured/, later): FromAssemblyModel + ControlPassRender.
+Shared: FromFile. The runner does not change between tracks.
 """
 
 from __future__ import annotations

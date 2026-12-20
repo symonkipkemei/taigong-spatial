@@ -69,7 +69,7 @@ def test_offload_mode_from_gpu_size():
 
 
 def test_stage_undo_round_trips_and_drives_the_edit_prompt():
-    from taigong.timelapse.services.sources.backward_edit_chain import undo_instruction
+    from taigong.timelapse.services.sources.generative.backward_edit_chain import undo_instruction
     spec = io.load_spec((SAMPLES / "pilot-stages.yaml").read_text())
     final = spec.final
     assert final.undo.startswith("Repaint all the containers") and "\n" not in final.undo
