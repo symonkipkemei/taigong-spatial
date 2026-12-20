@@ -8,7 +8,7 @@ Shared: FromFile. The runner does not change between tracks.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from ...models.run import Step
 from ...models.spec import Spec
@@ -37,6 +37,7 @@ class KeyframeSource(ABC):
         """The keyframe steps, in the order they must run, with inputs, prompts and expectations."""
 
     @abstractmethod
-    def generate(self, step: Step, source_path: str, seed: int, width: int, height: int,
+    def generate(self, step: Step, inputs: Dict[str, str], seed: int, width: int, height: int,
                  out_path: str) -> str:
-        """Make one candidate for a keyframe step; returns the written path."""
+        """Make one candidate for a keyframe step; returns the written path. `inputs` is the
+        step's inputs resolved to absolute paths (the edit chain reads "source")."""

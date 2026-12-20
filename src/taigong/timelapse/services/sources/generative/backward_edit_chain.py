@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import Dict, List
 
 from ....adapters.generators.image_edit.interfaces import ImageEdit
 from ....models.run import Step
@@ -37,6 +37,6 @@ class BackwardEditChain(KeyframeSource):
             ))
         return steps
 
-    def generate(self, step: Step, source_path: str, seed: int, width: int, height: int,
+    def generate(self, step: Step, inputs: Dict[str, str], seed: int, width: int, height: int,
                  out_path: str) -> str:
-        return self.editor.edit(source_path, step.prompt, seed, width, height, out_path).path
+        return self.editor.edit(inputs["source"], step.prompt, seed, width, height, out_path).path

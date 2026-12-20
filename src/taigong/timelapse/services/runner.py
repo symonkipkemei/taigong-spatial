@@ -233,8 +233,8 @@ class Runner:
         if step.kind == "hero":
             self.deps.image_gen.generate(prompt, seed, img.width, img.height, out)
         elif step.kind == "keyframe":
-            src = self._abs(run.step(step.inputs["source"]).output)
-            self.deps.keyframe_source.generate(step, src, seed, img.width, img.height, out)
+            self.deps.keyframe_source.generate(step, self._inputs(run, step), seed,
+                                               img.width, img.height, out)
         elif step.kind == "dusk":
             src = self._abs(run.step(step.inputs["source"]).output)
             self.deps.image_edit.edit(src, prompt, seed, img.width, img.height, out)
@@ -453,6 +453,10 @@ class Runner:
         }
         self.store.write_text(f"{self.dir}/requests/{step.key.replace(':', '_')}.json",
                               dump_json(body))
+
+    def _inputs(self, run: Run, step: Step) -> Dict[str, str]:
+        """The step's inputs (name → step key) as the absolute paths of those steps' outputs."""
+        return {name: self._abs(run.step(key).output) for name, key in step.inputs.items()}
 
     def _abs(self, rel: Optional[str]) -> str:
         if not rel:
