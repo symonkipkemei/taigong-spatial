@@ -35,15 +35,23 @@ def find_blender(explicit: Optional[str] = None) -> Optional[str]:
 
 
 class BlenderSceneRenderer(SceneRenderer):
-    def __init__(self, scene: str, blender: Optional[str] = None, timeout_s: float = 900) -> None:
-        self.scene = str(Path(scene).resolve())
-        if not Path(self.scene).exists():
-            raise FileNotFoundError(f"scene file not found: {self.scene}")
+    def __init__(self, scene: str, blender: Optional[str] = None, timeout_s: float = 900,
+                 build: Optional[str] = None) -> None:
+        """scene: the .blend file. build: a script that creates it (run once, when it is missing):
+        `blender -b --factory-startup --python <build> -- <scene>`."""
         exe = find_blender(blender)
         if exe is None:
             raise FileNotFoundError("Blender not found: set `blender:` in run.yaml or $TAIGONG_BLENDER")
         self.exe, self.timeout_s = exe, timeout_s
         self._windows = exe.lower().endswith(".exe")
+        self.scene = str(Path(scene).resolve())
+        if not Path(self.scene).exists() and build:
+            Path(self.scene).parent.mkdir(parents=True, exist_ok=True)
+            self._blender(["--factory-startup", "--python", self._path(Path(build).resolve()),
+                           "--", self._path(Path(self.scene))])
+        if not Path(self.scene).exists():
+            raise FileNotFoundError(f"scene file not found: {self.scene}"
+                                    + ("" if build else " (give `build:` to create it)"))
         self._names: Optional[List[str]] = None
         self.last_seconds = 0.0
 
@@ -73,11 +81,8 @@ class BlenderSceneRenderer(SceneRenderer):
     # --- process ----------------------------------------------------------------------------
 
     def _run(self, job: dict) -> dict:
-        cmd = [self.exe, "-b", self._path(Path(self.scene)), "--factory-startup",
-               "--python-exit-code", "1", "--python", self._path(SCRIPT), "--", json.dumps(job)]
-        t0 = time.monotonic()
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout_s)
-        self.last_seconds = time.monotonic() - t0
+        proc = self._blender([self._path(Path(self.scene)), "--factory-startup", "--python",
+                              self._path(SCRIPT), "--", json.dumps(job)], check=False)
         lines = proc.stdout.splitlines()
         errors = [l[len(ERROR):].strip() for l in lines if l.startswith(ERROR)]
         results = [l[len(MARK):] for l in lines if l.startswith(MARK)]
@@ -85,6 +90,16 @@ class BlenderSceneRenderer(SceneRenderer):
             tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-15:])
             raise RuntimeError(f"Blender failed ({errors[0] if errors else f'exit {proc.returncode}'})\n{tail}")
         return json.loads(results[-1])
+
+    def _blender(self, args: List[str], check: bool = True) -> subprocess.CompletedProcess:
+        t0 = time.monotonic()
+        proc = subprocess.run([self.exe, "-b", "--python-exit-code", "1"] + args,
+                              capture_output=True, text=True, timeout=self.timeout_s)
+        self.last_seconds = time.monotonic() - t0
+        if check and proc.returncode != 0:
+            tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-15:])
+            raise RuntimeError(f"Blender failed (exit {proc.returncode})\n{tail}")
+        return proc
 
     def _path(self, p: Path) -> str:
         """The path as the Blender process sees it (a Windows path for blender.exe under WSL)."""

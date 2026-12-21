@@ -1,0 +1,33 @@
+# Track B with real Blender renders (depth, lines, segmentation) and a fake image generator:
+# needs Blender ($TAIGONG_BLENDER), no GPU. The scene is built from scene/build_scene.py on first use.
+run_id: container-trackb-blender-001
+brief: A three-storey shipping-container house in the desert.
+
+stage_source: {impl: from_file, options: {path: pilot-stages.yaml}}
+keyframe_source: control_pass_render          # Track B: keyframes from renders of the scene
+scene:
+  impl: blender
+  options: {scene: scene/container-home.blend, build: scene/build_scene.py}
+control_gen: fake
+image_gen:  fake          # unused by control_pass_render; kept so the config stays complete
+image_edit: fake          # the dusk version of the hero
+video_gen:  fake
+runtime:    local
+
+llm:
+  spec_writer: fake
+  judge:       fake
+  fixer:       fake
+
+image_size: {width: 288, height: 512}
+video_size: {width: 288, height: 512}
+fps: 16
+
+steps:
+  spec:     {approval: true}
+  hero:     {candidates: 2, approval: true}
+  keyframe: {candidates: 1, checks: [vlm_judge]}
+  dusk:     {candidates: 1, checks: [pixel_diff]}
+  clip:     {candidates: 1, checks: [end_frame_ssim], chain_on_fail: true}
+
+budget: {usd: 5}

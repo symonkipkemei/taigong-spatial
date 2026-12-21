@@ -228,7 +228,7 @@ class Runner:
     def _make(self, run: Run, step: Step, prompt: str, seed: int, out: str) -> None:
         img, vid = self.cfg.image_size, self.cfg.video_size
         if step.kind in ("hero", "keyframe"):
-            self.deps.keyframe_source.generate(step, self._inputs(run, step), seed,
+            self.deps.keyframe_source.generate(step, self.spec(run), self._inputs(run, step), seed,
                                                img.width, img.height, out)
         elif step.kind == "dusk":
             src = self._abs(run.step(step.inputs["source"]).output)

@@ -25,6 +25,7 @@ models:
   fake_image_gen:*: {usd_per_image: 0}
   fake_image_edit:*: {usd_per_image: 0}
   fake_video_gen:*: {usd_per_video_s: 0}
+  fake_control_gen:*: {usd_per_image: 0}
   claude:*:
     usd_per_mtok_in: null
     usd_per_mtok_out: null

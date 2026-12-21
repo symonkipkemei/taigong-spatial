@@ -1,0 +1,33 @@
+# Track B dry run with fakes: no Blender, no GPU, no API. The fake scene draws each assembly as
+# a band of the building; the fake control generator paints that render into a photo.
+run_id: container-trackb-fake-001
+brief: A three-storey shipping-container house in the desert.
+
+stage_source: {impl: from_file, options: {path: pilot-stages.yaml}}
+keyframe_source: control_pass_render          # Track B: keyframes from renders of the scene
+scene:
+  impl: fake
+  options: {collections: [slab, containers, containers_open, stair, glazing, deck]}
+control_gen: fake
+image_gen:  fake          # unused by control_pass_render; kept so the config stays complete
+image_edit: fake          # the dusk version of the hero
+video_gen:  fake
+runtime:    local
+
+llm:
+  spec_writer: fake
+  judge:       fake
+  fixer:       fake
+
+image_size: {width: 288, height: 512}
+video_size: {width: 288, height: 512}
+fps: 16
+
+steps:
+  spec:     {approval: true}
+  hero:     {candidates: 2, approval: true}
+  keyframe: {candidates: 1, checks: [vlm_judge]}
+  dusk:     {candidates: 1, checks: [pixel_diff]}
+  clip:     {candidates: 1, checks: [end_frame_ssim], chain_on_fail: true}
+
+budget: {usd: 5}

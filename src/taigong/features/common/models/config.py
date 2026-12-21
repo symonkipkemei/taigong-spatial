@@ -69,6 +69,10 @@ class RunConfig:
     # true to accept the chosen one or to finish a budget-stopped step over the cap). Kept in
     # the repo, so approvals travel through git like every other change.
     approvals: Dict[str, Any] = field(default_factory=dict)
+    # Track B (keyframe_source: control_pass_render): the assembly scene and the generator that
+    # turns its renders into photos. Unused, and may be left out, in Track A.
+    scene: Optional[ImplRef] = None
+    control_gen: Optional[ImplRef] = None
 
     def __post_init__(self) -> None:
         missing = [r for r in LLM_ROLES if r not in self.llm]

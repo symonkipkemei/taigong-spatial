@@ -2,6 +2,8 @@
 # Tests the edit checks, how close clips land on their end frames, and the joins.
 # undo: the edit that turns a stage back into the one before (the keyframes are made
 # backwards from the finished hero). One plain instruction per change, with verbs.
+# assemblies: Track B only, the scene collections built by the end of the stage
+# (scene/build_scene.py); a render shows exactly these. Track A ignores them.
 
 camera: >
   Static three-quarter view from ground level, 35mm lens, overcast desert light,
@@ -12,15 +14,18 @@ style: Photorealistic construction photography, natural colours, sharp detail.
 
 stages:
   - id: s00_slab
+    assemblies: [slab]
     adds: a finished grey concrete slab on levelled desert ground, nothing built on it
     motion: null
 
   - id: s01_containers
+    assemblies: [slab, containers]
     adds: weathered grey 20ft shipping containers stacked on the slab, closed corrugated steel walls
     motion: a crane lowers and stacks shipping containers onto the slab while workers in hi-vis vests guide them with tag lines
     undo: Remove all the shipping containers, leaving only the empty grey concrete slab on the bare desert ground.
 
   - id: s02_openings
+    assemblies: [slab, containers_open, stair]
     adds: rectangular cut-out openings for windows and doors on every storey and a black steel external staircase on the right side
     motion: workers cut openings with grinders, sparks fly, then they bolt an external steel staircase into place
     undo: >
@@ -28,6 +33,7 @@ stages:
       and remove the black steel staircase.
 
   - id: s03_finished
+    assemblies: [slab, containers_open, stair, glazing, deck]
     adds: full-height black-framed glazing in every opening, the containers painted bright yellow, a timber deck at ground level
     motion: workers fit large glass panels, spray-paint the containers yellow from a boom lift and lay timber decking
     undo: >

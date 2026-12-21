@@ -9,18 +9,20 @@ import subprocess
 from pathlib import Path
 from typing import List, Optional
 
-from ..generative.adapters.generators.factory import build_image_edit, build_image_gen, build_video_gen
+from ..generative.adapters.generators.factory import (build_control_gen, build_image_edit,
+                                                     build_image_gen, build_video_gen)
 from ..common.adapters.llm.factory import build_llms
 from ..common.adapters.media import MediaOps
 from ..common.adapters.runtime.factory import build_runtime
 from ..common.adapters.stitch import stitch
 from ..common.adapters.store.interfaces import ArtifactStore
-from ..common.models.config import STEP_KINDS, RunConfig
+from ..common.models.config import STEP_KINDS, ImplRef, RunConfig
 from ..common.models.io import load_config, load_prices, usage_from_lines, usage_to_line
 from ..common.models.usage import Prices, UsageRecord
 from ..common.services.checks.factory import build_checks
 from ..common.services.fixer import Fixer
 from ..common.services.runner import Deps, Runner
+from ..structured.adapters.scene.factory import build_scene_renderer
 from .sources import keyframe_source, stage_source
 
 
@@ -41,7 +43,6 @@ def build_runner(config_path: str, store: ArtifactStore, runtime_override: Optio
     cfg_file = Path(config_path).resolve()
     cfg = load_run_config(str(cfg_file))
     if runtime_override:
-        from ..common.models.config import ImplRef
         cfg = RunConfig(**{**cfg.__dict__, "runtime": ImplRef(runtime_override)})
 
     usage_rel = f"runs/{cfg.run_id}/usage.jsonl"
@@ -64,9 +65,10 @@ def build_runner(config_path: str, store: ArtifactStore, runtime_override: Optio
 
     deps = Deps(
         stage_source=stage_source(cfg.stage_source, llms["spec_writer"], read_rel),
-        keyframe_source=keyframe_source(cfg.keyframe_source,
-                                        build_image_gen(cfg.image_gen, runtime, sink, cfg.run_id),
-                                        image_edit),
+        keyframe_source=keyframe_source(
+            cfg.keyframe_source, build_image_gen(cfg.image_gen, runtime, sink, cfg.run_id), image_edit,
+            scene=build_scene_renderer(_relative_paths(cfg.scene, cfg_file.parent)) if cfg.scene else None,
+            control_gen=build_control_gen(cfg.control_gen, runtime, sink, cfg.run_id) if cfg.control_gen else None),
         image_edit=image_edit,
         video_gen=build_video_gen(cfg.video_gen, runtime, sink, cfg.run_id),
         checks={k: build_checks(cfg.policy(k).checks, llms["judge"]) for k in STEP_KINDS},
@@ -81,6 +83,15 @@ def build_runner(config_path: str, store: ArtifactStore, runtime_override: Optio
     runner.runtime = runtime  # exposed for the notebook (GPU name, unload)
     runner.code_version = code_version(cfg_file.parent)
     return runner
+
+
+SCENE_PATH_OPTIONS = ("scene", "build")   # scene options that are files, relative to run.yaml
+
+
+def _relative_paths(ref: ImplRef, folder: Path) -> ImplRef:
+    opts = {k: (str(folder / v) if k in SCENE_PATH_OPTIONS and isinstance(v, str) else v)
+            for k, v in ref.options.items()}
+    return ImplRef(ref.impl, ref.model, opts)
 
 
 def code_version(folder: Path) -> str:

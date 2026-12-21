@@ -9,6 +9,7 @@ from __future__ import annotations
 from ....common.models.config import ImplRef
 from ....common.adapters.metered import Metered, Sink
 from ....common.adapters.runtime.interfaces import Runtime
+from ....common.adapters.generators.control_gen.interfaces import ControlImageGen
 from ....common.adapters.generators.image_edit.interfaces import ImageEdit
 from ....common.adapters.generators.image_gen.interfaces import ImageGen
 from ....common.adapters.generators.video_gen.interfaces import VideoGen
@@ -43,6 +44,18 @@ def build_image_edit(ref: ImplRef, runtime: Runtime, sink: Sink, run_id: str) ->
     else:
         raise ValueError(f"unknown image_edit {ref.impl!r}; known: fake, kontext, qwen_edit")
     return Metered(inner, ["edit"], sink, run_id, runtime)  # type: ignore[return-value]
+
+
+def build_control_gen(ref: ImplRef, runtime: Runtime, sink: Sink, run_id: str) -> ControlImageGen:
+    if ref.impl == "fake":
+        from .fakes import FakeControlImageGen
+        inner = FakeControlImageGen()
+    elif ref.impl == "flux_control":
+        from .control_gen.impl.flux_control import FluxControl
+        inner = FluxControl(runtime, **_opts(ref))
+    else:
+        raise ValueError(f"unknown control_gen {ref.impl!r}; known: fake, flux_control")
+    return Metered(inner, ["generate"], sink, run_id, runtime)  # type: ignore[return-value]
 
 
 def build_video_gen(ref: ImplRef, runtime: Runtime, sink: Sink, run_id: str) -> VideoGen:

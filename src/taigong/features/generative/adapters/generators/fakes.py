@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from ....common.adapters.media import ffmpeg_bin
+from ....common.adapters.generators.control_gen.interfaces import ControlImageGen
 from ....common.adapters.generators.image_edit.interfaces import ImageEdit
 from ....common.adapters.generators.image_gen.interfaces import ImageGen
 from ....common.adapters.generators.output import GenOutput
@@ -62,6 +63,28 @@ class FakeImageEdit(ImageEdit):
         self.calls += 1
         Path(out_path).parent.mkdir(parents=True, exist_ok=True)
         img.save(out_path)
+        return GenOutput(out_path, images=1)
+
+
+class FakeControlImageGen(ControlImageGen):
+    """A sky-and-ground photo with the segmentation (or depth) pass painted in as the building,
+    so each stage's keyframe shows exactly what its render shows."""
+
+    def describe(self) -> Dict[str, str]:
+        return _describe("fake_control_gen")
+
+    def generate(self, prompt: str, controls: Dict[str, str], seed: int, width: int, height: int,
+                 out_path: str) -> GenOutput:
+        name = "segmentation" if "segmentation" in controls else next(iter(controls))
+        ctrl = np.asarray(Image.open(controls[name]).convert("RGB").resize((width, height)), np.float32)
+        y = np.linspace(0.55, 0.9, height)[:, None, None]
+        img = np.concatenate([y * 0.8, y * 0.85, y], axis=2).repeat(width, axis=1) * 255
+        img[int(height * 0.62):] = (170, 140, 100)                        # ground
+        mask = ctrl.max(axis=2, keepdims=True) > 8
+        tint = 0.85 + 0.15 * ((seed % 7) / 6)
+        img = np.where(mask, ctrl * tint, img)
+        Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(img.clip(0, 255).astype(np.uint8)).save(out_path)
         return GenOutput(out_path, images=1)
 
 

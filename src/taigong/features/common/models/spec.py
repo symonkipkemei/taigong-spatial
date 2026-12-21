@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -13,6 +13,8 @@ class Stage:
     motion: Optional[str] = None  # prompt for the clip that leads INTO this stage
     undo: Optional[str] = None    # edit instruction that turns this stage back into the previous
                                   # one (keyframe chain); default: "Remove {adds}"
+    assemblies: Optional[Tuple[str, ...]] = None  # what is built by the end of this stage (all of
+                                  # it, not only what is new): the scene collections a render shows
 
 
 @dataclass(frozen=True)

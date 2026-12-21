@@ -42,7 +42,8 @@ class KeyframeSource(ABC):
         """{"impl", "model", "runtime"} of whatever makes this step (for the budget check)."""
 
     @abstractmethod
-    def generate(self, step: Step, inputs: Dict[str, str], seed: int, width: int, height: int,
-                 out_path: str) -> str:
-        """Make one candidate for a keyframe step; returns the written path. `inputs` is the
-        step's inputs resolved to absolute paths (the edit chain reads "source")."""
+    def generate(self, step: Step, spec: Spec, inputs: Dict[str, str], seed: int, width: int,
+                 height: int, out_path: str) -> str:
+        """Make one candidate for a keyframe step; returns the written path. `spec` is the run's
+        current spec (steps are reloaded from run.json on resume, so a source keeps no state
+        from plan); `inputs` is the step's inputs resolved to absolute paths."""

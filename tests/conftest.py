@@ -21,9 +21,9 @@ def store(tmp_path):
 
 @pytest.fixture
 def make_runner(tmp_path, store):
-    """Write a run.yaml based on the fake sample (with overrides) and build a runner from it."""
-    def make(**overrides):
-        cfg = yaml.safe_load((SAMPLES / "run.local-fake.yaml").read_text())
+    """Write a run.yaml based on a fake sample (with overrides) and build a runner from it."""
+    def make(config: str = "run.local-fake.yaml", **overrides):
+        cfg = yaml.safe_load((SAMPLES / config).read_text())
         for k, v in overrides.items():
             cfg[k] = v
         cfg_dir = tmp_path / "cfg"

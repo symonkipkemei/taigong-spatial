@@ -18,7 +18,8 @@ from .usage import Prices, UsageRecord
 def spec_from_dict(d: Dict[str, Any]) -> Spec:
     stages = [
         Stage(id=str(s["id"]), adds=str(s["adds"]).strip(), motion=(s.get("motion") or None),
-              undo=(" ".join(str(s["undo"]).split()) if s.get("undo") else None))
+              undo=(" ".join(str(s["undo"]).split()) if s.get("undo") else None),
+              assemblies=(tuple(str(a) for a in s["assemblies"]) if s.get("assemblies") else None))
         for s in d["stages"]
     ]
     return Spec(camera=" ".join(str(d.get("camera", "")).split()), stages=stages,
@@ -28,7 +29,9 @@ def spec_from_dict(d: Dict[str, Any]) -> Spec:
 def spec_to_dict(spec: Spec) -> Dict[str, Any]:
     return {"camera": spec.camera, "style": spec.style,
             "stages": [{"id": s.id, "adds": s.adds, "motion": s.motion,
-                        **({"undo": s.undo} if s.undo else {})} for s in spec.stages]}
+                        **({"undo": s.undo} if s.undo else {}),
+                        **({"assemblies": list(s.assemblies)} if s.assemblies else {})}
+                       for s in spec.stages]}
 
 
 def load_spec(text: str) -> Spec:
@@ -65,6 +68,9 @@ def config_from_dict(d: Dict[str, Any]) -> RunConfig:
     extra = {k: d[k] for k in ("fps", "seed", "prices", "dusk", "dusk_instruction",
                                "ending_motion", "hold_s", "audio") if k in d}
     extra["approvals"] = {str(k): v for k, v in (d.get("approvals") or {}).items()}
+    for k in ("scene", "control_gen"):
+        if d.get(k):
+            extra[k] = _ref(d[k])
     return RunConfig(
         run_id=str(d["run_id"]),
         brief=" ".join(str(d.get("brief", "")).split()),

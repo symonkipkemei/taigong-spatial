@@ -12,7 +12,7 @@ it spatially grounded so the construction sequence comes from a model, not from 
 ## 0. The code
 
 `src/taigong/features` is a resumable pipeline driven by one `run.yaml`. Track A is built;
-Track B has its Blender renderer.
+Track B runs end to end locally (Blender renders, fake image generator); its GPU run is next.
 
 **Three parts, split by track.** Code that makes content with a generative model (an LLM writes
 the stages, an image editor removes them, FLUX/Kontext/Qwen/Wan draw) is *generative*, Track A.
@@ -29,7 +29,7 @@ src/taigong/features/
 │   ├── services/    sources/: from_brief, backward_edit_chain
 │   └── adapters/    generators/: flux_dev, kontext, qwen_edit, wan_flf2v, fakes
 ├── structured/    Track B
-│   ├── services/    sources/ (from_assembly_model, control_pass_render: next)
+│   ├── services/    sources/: control_pass_render (from_assembly_model: later)
 │   └── adapters/    scene/: blender, fake (depth, lines, segmentation renders)
 ├── entry/         wiring.py, sources.py (picks each source), cli.py; the notebook uses wiring
 └── config/        prices.yaml
@@ -65,17 +65,30 @@ about 1 s per stage at 384×672 on CPU.
 | Family | Built | Later |
 |---|---|---|
 | Stage source | `from_file`, `from_brief` | `from_assembly_model` (Track B) |
-| Keyframe source | `backward_edit_chain` | `control_pass_render` (Track B) |
+| Keyframe source | `backward_edit_chain` (A), `control_pass_render` (B) | — |
+| Control gen (B: render → photo) | `flux_control` (FLUX.1 Depth/Canny dev), `fake` | — |
+| Scene renderer (B) | `blender`, `fake` | — |
 | Image gen / edit / video | `flux_dev`; `kontext`, `qwen_edit`; `wan_flf2v`; `fake` for each | `ltx`, `veo`, `kling` |
 | LLM (spec writer, judge, fixer) | `manual` (inbox), `claude`, `fake` | `openai` (GPT Astra) |
 | Runtime | `local`, `colab` | `modal`, `http_api` |
 | Checks | `pixel_diff`, `vlm_judge`, `end_frame_ssim` | — |
+
+**Track B keyframes** (`keyframe_source: control_pass_render`). Each stage lists its
+`assemblies:` in the stages file: everything built by the end of that stage, as scene
+collections. For every keyframe, the hero included, the scene renders those collections
+(depth, lines, segmentation) into `<step>/passes/`, once per step and again only when the
+assemblies change; `control_gen` then generates the photo that follows the render. No keyframe
+depends on another, so the geometry is fixed by the model and only the look is generated. The
+run config adds `scene:` and `control_gen:` (`run.trackb-fake.yaml`, `run.trackb-blender.yaml`).
+Open risk: the look (colours, materials, light) is generated per stage and may drift between
+keyframes; the edit chain of Track A does not have this problem.
 
 **Run it**
 
 ```bash
 # local dry run, fake generators, no GPU (needs ffmpeg)
 .venv/bin/taigong-timelapse run samples/container-home/run.local-fake.yaml --store ./runs-local
+# Track B: run.trackb-fake.yaml (no Blender) or run.trackb-blender.yaml ($TAIGONG_BLENDER)
 .venv/bin/taigong-timelapse approve samples/container-home/run.local-fake.yaml spec --store ./runs-local
 # ... run / approve hero / run; then: report
 .venv/bin/python -m pytest          # ~57 tests, ~20 s (the Blender test runs when Blender is found)

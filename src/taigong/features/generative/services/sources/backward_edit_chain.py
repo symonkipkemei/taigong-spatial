@@ -47,8 +47,8 @@ class BackwardEditChain(KeyframeSource):
     def describe(self, step: Step) -> Dict[str, str]:
         return (self.image_gen if step.kind == "hero" else self.editor).describe()
 
-    def generate(self, step: Step, inputs: Dict[str, str], seed: int, width: int, height: int,
-                 out_path: str) -> str:
+    def generate(self, step: Step, spec: Spec, inputs: Dict[str, str], seed: int, width: int,
+                 height: int, out_path: str) -> str:
         if step.kind == "hero":
             return self.image_gen.generate(step.prompt, seed, width, height, out_path).path
         return self.editor.edit(inputs["source"], step.prompt, seed, width, height, out_path).path
