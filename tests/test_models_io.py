@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from taigong.timelapse.common.models import io
-from taigong.timelapse.common.models.run import Candidate, CheckResult, Run, Step, StepState
-from taigong.timelapse.common.models.spec import Spec, Stage
+from taigong.features.common.models import io
+from taigong.features.common.models.run import Candidate, CheckResult, Run, Step, StepState
+from taigong.features.common.models.spec import Spec, Stage
 from conftest import SAMPLES
 
 
@@ -55,7 +55,7 @@ def test_run_round_trip():
 
 
 def test_offload_mode_from_gpu_size():
-    from taigong.timelapse.generative.adapters.generators.diffusers_util import offload_mode
+    from taigong.features.generative.adapters.generators.diffusers_util import offload_mode
     assert offload_mode("auto", "flux", 23.7) == "sequential"    # L4 (22 GiB): transformer alone won't fit
     assert offload_mode("auto", "flux", 42.9) == "none"          # A100 40 GB (42.9e9 bytes): fits whole
     assert offload_mode("auto", "flux", 36.0) == "model"
@@ -69,7 +69,7 @@ def test_offload_mode_from_gpu_size():
 
 
 def test_stage_undo_round_trips_and_drives_the_edit_prompt():
-    from taigong.timelapse.generative.services.sources.backward_edit_chain import undo_instruction
+    from taigong.features.generative.services.sources.backward_edit_chain import undo_instruction
     spec = io.load_spec((SAMPLES / "pilot-stages.yaml").read_text())
     final = spec.final
     assert final.undo.startswith("Repaint all the containers") and "\n" not in final.undo
@@ -79,7 +79,7 @@ def test_stage_undo_round_trips_and_drives_the_edit_prompt():
 
 
 def test_memory_plan_fits_the_l4():
-    from taigong.timelapse.generative.adapters.generators.diffusers_util import memory_plan
+    from taigong.features.generative.adapters.generators.diffusers_util import memory_plan
     l4, a100 = 23.7, 42.9
     assert memory_plan("auto", "auto", "flux", l4) == (True, "model")      # was sequential
     assert memory_plan("auto", "auto", "wan14b", l4) == (True, "model")

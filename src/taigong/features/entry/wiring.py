@@ -27,10 +27,10 @@ from .sources import keyframe_source, stage_source
 def packaged_prices_text() -> str:
     try:
         from importlib.resources import files  # Python 3.9+
-        return (files("taigong.timelapse") / "config" / "prices.yaml").read_text(encoding="utf-8")
+        return (files("taigong.features") / "config" / "prices.yaml").read_text(encoding="utf-8")
     except ImportError:  # Python 3.8
         from importlib.resources import read_text
-        return read_text("taigong.timelapse.config", "prices.yaml")
+        return read_text("taigong.features.config", "prices.yaml")
 
 
 def load_run_config(path: str) -> RunConfig:

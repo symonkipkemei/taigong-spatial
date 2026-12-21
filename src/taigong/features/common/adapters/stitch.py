@@ -5,7 +5,7 @@ Each clip is scaled and padded to the same size and fps, optionally crossfaded, 
 last frame is held, and an audio track is added if given.
 
 The runner calls stitch(); it also works on its own:
-    python -m taigong.timelapse.adapters.stitch CLIPS_DIR OUT.mp4 [--width 720 --height 1280]
+    python -m taigong.features.common.adapters.stitch CLIPS_DIR OUT.mp4 [--width 720 --height 1280]
         [--fps 30] [--hold 2] [--xfade 0.0] [--audio music.mp3]
 """
 

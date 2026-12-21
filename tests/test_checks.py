@@ -3,16 +3,16 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
-from taigong.timelapse.generative.adapters.generators.fakes import FakeImageEdit, FakeImageGen, FakeVideoGen
-from taigong.timelapse.common.adapters.llm.impl.fake import FakeLlm
-from taigong.timelapse.common.adapters.llm.impl.manual import ManualLlm
-from taigong.timelapse.common.adapters.media import MediaOps
-from taigong.timelapse.common.models.run import Candidate, Step
-from taigong.timelapse.common.services.checks.end_frame_ssim import EndFrameSsim
-from taigong.timelapse.common.services.checks.interfaces import CheckContext
-from taigong.timelapse.common.services.checks.pixel_diff import PixelDiff
-from taigong.timelapse.common.services.checks.similarity import ssim
-from taigong.timelapse.common.services.checks.vlm_judge import VlmJudge
+from taigong.features.generative.adapters.generators.fakes import FakeImageEdit, FakeImageGen, FakeVideoGen
+from taigong.features.common.adapters.llm.impl.fake import FakeLlm
+from taigong.features.common.adapters.llm.impl.manual import ManualLlm
+from taigong.features.common.adapters.media import MediaOps
+from taigong.features.common.models.run import Candidate, Step
+from taigong.features.common.services.checks.end_frame_ssim import EndFrameSsim
+from taigong.features.common.services.checks.interfaces import CheckContext
+from taigong.features.common.services.checks.pixel_diff import PixelDiff
+from taigong.features.common.services.checks.similarity import ssim
+from taigong.features.common.services.checks.vlm_judge import VlmJudge
 from conftest import needs_ffmpeg
 
 W, H = 144, 256
@@ -68,7 +68,7 @@ def test_end_frame_ssim(tmp_path):
 
 
 def test_change_progress_is_local():
-    from taigong.timelapse.common.services.checks.similarity import change_progress
+    from taigong.features.common.services.checks.similarity import change_progress
     start = np.zeros((40, 40, 3), np.float32)
     target = start.copy()
     target[10:14, 10:30] = 1.0                       # a thin band changes (like new glazing)
@@ -94,10 +94,10 @@ def test_vlm_judge_fake_and_manual(tmp_path):
 def test_framing_passes_a_relight_and_fails_a_moved_frame(tmp_path):
     import numpy as np
     from PIL import Image
-    from taigong.timelapse.common.adapters.media import MediaOps
-    from taigong.timelapse.common.models.run import Candidate
-    from taigong.timelapse.common.services.checks.framing import Framing
-    from taigong.timelapse.common.services.checks.interfaces import CheckContext
+    from taigong.features.common.adapters.media import MediaOps
+    from taigong.features.common.models.run import Candidate
+    from taigong.features.common.services.checks.framing import Framing
+    from taigong.features.common.services.checks.interfaces import CheckContext
     rng = np.random.default_rng(0)
     scene = np.zeros((672, 384, 3), np.uint8) + 200
     for _ in range(40):                                   # boxes = a building's outlines

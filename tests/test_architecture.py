@@ -17,13 +17,13 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-PKG = Path(__file__).resolve().parents[1] / "src" / "taigong" / "timelapse"
+PKG = Path(__file__).resolve().parents[1] / "src" / "taigong" / "features"
 TRACKS = ("generative", "structured")
 PARTS = ("common",) + TRACKS
 
 
 def _imports(path: Path):
-    """Package-internal imports of a file, as dotted paths relative to taigong.timelapse."""
+    """Package-internal imports of a file, as dotted paths relative to taigong.features."""
     tree = ast.parse(path.read_text())
     here = path.relative_to(PKG).with_suffix("").parts[:-1]
     out = []
@@ -32,8 +32,8 @@ def _imports(path: Path):
             if node.level:
                 base = list(here[: len(here) - node.level + 1])
                 mod = ".".join(base + ([node.module] if node.module else []))
-            elif node.module and node.module.startswith("taigong.timelapse."):
-                mod = node.module[len("taigong.timelapse."):]
+            elif node.module and node.module.startswith("taigong.features."):
+                mod = node.module[len("taigong.features."):]
             else:
                 continue
             out.append(mod)

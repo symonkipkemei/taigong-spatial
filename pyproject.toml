@@ -19,13 +19,13 @@ llm = ["anthropic"]
 dev = ["pytest"]
 
 [project.scripts]
-taigong-timelapse = "taigong.timelapse.entry.cli:main"
+taigong-timelapse = "taigong.features.entry.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"taigong.timelapse" = ["config/*.yaml", "__docs__/*.md"]
+"taigong.features" = ["config/*.yaml", "__docs__/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

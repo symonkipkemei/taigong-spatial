@@ -66,7 +66,7 @@ taigong-spatial/
 ├── docs/          Notes, literature review and findings
 ├── schema/        Data model for assemblies, layers and junctions
 ├── src/           Extraction, query and analysis code
-│   └── taigong/timelapse/   Construction-timelapse pipeline (built, see below)
+│   └── taigong/features/    Construction-timelapse pipeline: common/, generative/ (Track A), structured/ (Track B)
 ├── samples/       Small example models and assembly definitions
 ├── notebooks/     Exploratory analysis; 01_pilot.ipynb runs the timelapse pilot in Colab
 └── tests/         Local tests (no GPU, no API)
@@ -87,7 +87,7 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"   # Python ≥ 3.8, p
 .venv/bin/taigong-timelapse run samples/container-home/run.local-fake.yaml --store ./runs-local
 ```
 
-Details: [src/taigong/timelapse/__docs__/timelapse.md](src/taigong/timelapse/__docs__/timelapse.md).
+Details: [src/taigong/features/__docs__/timelapse.md](src/taigong/features/__docs__/timelapse.md).
 Generated videos are AI-generated and should be labelled as such when published.
 
 ## Related standards and references

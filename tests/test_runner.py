@@ -6,8 +6,8 @@ import json
 
 import pytest
 
-from taigong.timelapse.common.models.io import usage_from_lines
-from taigong.timelapse.common.models.run import StepState
+from taigong.features.common.models.io import usage_from_lines
+from taigong.features.common.models.run import StepState
 from conftest import needs_ffmpeg
 
 pytestmark = needs_ffmpeg

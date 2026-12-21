@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from taigong.timelapse.structured.adapters.scene.factory import build_scene_renderer
-from taigong.timelapse.structured.adapters.scene.interfaces import PASSES
-from taigong.timelapse.common.models.config import ImplRef
+from taigong.features.structured.adapters.scene.factory import build_scene_renderer
+from taigong.features.structured.adapters.scene.interfaces import PASSES
+from taigong.features.common.models.config import ImplRef
 
 COLLECTIONS = ["slab", "containers", "openings"]
 
@@ -40,7 +40,7 @@ def test_unknown_collection_or_pass_fails(tmp_path):
 # --- real Blender (skipped when it is not installed; set $TAIGONG_BLENDER) ---------------------
 
 def _blender():
-    from taigong.timelapse.structured.adapters.scene.impl.blender import find_blender
+    from taigong.features.structured.adapters.scene.impl.blender import find_blender
     return find_blender()
 
 

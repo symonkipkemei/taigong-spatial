@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import subprocess
 
-from taigong.timelapse.common.adapters.media import MediaOps
-from taigong.timelapse.common.adapters.stitch import stitch
+from taigong.features.common.adapters.media import MediaOps
+from taigong.features.common.adapters.stitch import stitch
 from conftest import needs_ffmpeg
 
 pytestmark = needs_ffmpeg

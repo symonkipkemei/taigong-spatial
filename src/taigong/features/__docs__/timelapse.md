@@ -11,7 +11,7 @@ it spatially grounded so the construction sequence comes from a model, not from 
 
 ## 0. The code
 
-`src/taigong/timelapse` is a resumable pipeline driven by one `run.yaml`. Track A is built;
+`src/taigong/features` is a resumable pipeline driven by one `run.yaml`. Track A is built;
 Track B has its Blender renderer.
 
 **Three parts, split by track.** Code that makes content with a generative model (an LLM writes
@@ -20,7 +20,7 @@ Code that derives it from geometry (stages from the assembly model, keyframes fr
 renders) is *structured*, Track B. What both tracks use is *common*:
 
 ```
-src/taigong/timelapse/
+src/taigong/features/
 ├── common/        shared by both tracks; imports no track
 │   ├── models/      Spec, RunConfig, Run/Step/Candidate, UsageRecord; io.py is the only YAML/JSON parser
 │   ├── services/    runner, candidate_loop, fixer, checks/, usage/, sources/ (interfaces, from_file)
