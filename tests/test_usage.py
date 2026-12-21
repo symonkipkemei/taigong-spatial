@@ -2,15 +2,15 @@ from __future__ import annotations
 
 import pytest
 
-from taigong.timelapse.adapters.metered import Metered
-from taigong.timelapse.adapters.llm.impl.fake import FakeLlm
-from taigong.timelapse.models.config import Budget
-from taigong.timelapse.models.io import load_prices
-from taigong.timelapse.models.run import Run
-from taigong.timelapse.models.usage import UsageRecord, call_context
-from taigong.timelapse.services.usage.budget import over_budget
-from taigong.timelapse.services.usage.costing import cost
-from taigong.timelapse.services.usage.report import build_report
+from taigong.timelapse.common.adapters.metered import Metered
+from taigong.timelapse.common.adapters.llm.impl.fake import FakeLlm
+from taigong.timelapse.common.models.config import Budget
+from taigong.timelapse.common.models.io import load_prices
+from taigong.timelapse.common.models.run import Run
+from taigong.timelapse.common.models.usage import UsageRecord, call_context
+from taigong.timelapse.common.services.usage.budget import over_budget
+from taigong.timelapse.common.services.usage.costing import cost
+from taigong.timelapse.common.services.usage.report import build_report
 
 PRICES = load_prices("""
 runtimes:

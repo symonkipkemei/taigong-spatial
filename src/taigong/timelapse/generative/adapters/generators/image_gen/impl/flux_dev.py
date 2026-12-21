@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import Dict
 
-from ....runtime.interfaces import Runtime
+from ......common.adapters.runtime.interfaces import Runtime
 from ... import diffusers_util as du
-from ...output import GenOutput
-from ..interfaces import ImageGen
+from ......common.adapters.generators.output import GenOutput
+from ......common.adapters.generators.image_gen.interfaces import ImageGen
 
 
 class FluxDev(ImageGen):

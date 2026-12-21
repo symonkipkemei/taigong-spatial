@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...models.config import ImplRef
+from ....common.models.config import ImplRef
 from .interfaces import SceneRenderer
 
 

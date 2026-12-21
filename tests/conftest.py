@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from taigong.timelapse.adapters.store.local import LocalStore
+from taigong.timelapse.common.adapters.store.local import LocalStore
 from taigong.timelapse.entry.wiring import build_runner
 
 SAMPLES = Path(__file__).resolve().parents[1] / "samples" / "container-home"

@@ -9,11 +9,11 @@ from typing import Dict
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ..media import ffmpeg_bin
-from .image_edit.interfaces import ImageEdit
-from .image_gen.interfaces import ImageGen
-from .output import GenOutput
-from .video_gen.interfaces import VideoGen
+from ....common.adapters.media import ffmpeg_bin
+from ....common.adapters.generators.image_edit.interfaces import ImageEdit
+from ....common.adapters.generators.image_gen.interfaces import ImageGen
+from ....common.adapters.generators.output import GenOutput
+from ....common.adapters.generators.video_gen.interfaces import VideoGen
 
 
 def _describe(impl: str) -> Dict[str, str]:

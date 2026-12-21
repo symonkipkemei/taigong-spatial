@@ -6,12 +6,12 @@ plus one branch here.
 
 from __future__ import annotations
 
-from ...models.config import ImplRef
-from ..metered import Metered, Sink
-from ..runtime.interfaces import Runtime
-from .image_edit.interfaces import ImageEdit
-from .image_gen.interfaces import ImageGen
-from .video_gen.interfaces import VideoGen
+from ....common.models.config import ImplRef
+from ....common.adapters.metered import Metered, Sink
+from ....common.adapters.runtime.interfaces import Runtime
+from ....common.adapters.generators.image_edit.interfaces import ImageEdit
+from ....common.adapters.generators.image_gen.interfaces import ImageGen
+from ....common.adapters.generators.video_gen.interfaces import VideoGen
 
 
 def _opts(ref: ImplRef) -> dict:

@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from taigong.timelapse.models.config import StepPolicy
-from taigong.timelapse.models.run import CheckResult, Step, StepState
-from taigong.timelapse.services.candidate_loop import advance
+from taigong.timelapse.common.models.config import StepPolicy
+from taigong.timelapse.common.models.run import CheckResult, Step, StepState
+from taigong.timelapse.common.services.candidate_loop import advance
 
 
 def _gen(calls):

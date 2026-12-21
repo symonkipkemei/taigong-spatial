@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from ....runtime.interfaces import Runtime
+from ......common.adapters.runtime.interfaces import Runtime
 from ... import diffusers_util as du
-from ...output import GenOutput
-from ..interfaces import VideoGen
+from ......common.adapters.generators.output import GenOutput
+from ......common.adapters.generators.video_gen.interfaces import VideoGen
 
 NEGATIVE = ("camera movement, zoom, pan, shaky, blurry, low quality, distorted, deformed, "
             "flicker, text, watermark, morphing building, extra buildings")

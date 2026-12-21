@@ -11,31 +11,44 @@ it spatially grounded so the construction sequence comes from a model, not from 
 
 ## 0. The code
 
-`src/taigong/timelapse` implements Track A as a resumable pipeline driven by one `run.yaml`.
+`src/taigong/timelapse` is a resumable pipeline driven by one `run.yaml`. Track A is built;
+Track B has its Blender renderer.
 
-**Layers** (each imports only the ones above it; `tests/test_architecture.py` enforces it):
+**Three parts, split by track.** Code that makes content with a generative model (an LLM writes
+the stages, an image editor removes them, FLUX/Kontext/Qwen/Wan draw) is *generative*, Track A.
+Code that derives it from geometry (stages from the assembly model, keyframes from Blender
+renders) is *structured*, Track B. What both tracks use is *common*:
 
-| Layer | What it holds |
-|---|---|
-| `models/` | Plain data: `Spec`, `RunConfig`, `Run`/`Step`/`Candidate`, `UsageRecord`; `io.py` is the only YAML/JSON parser |
-| `services/` | Decisions: `runner.py`, `candidate_loop.py`, `fixer.py`, `sources/`, `checks/`, `usage/` |
-| `adapters/` | I/O: generators, LLMs, runtimes, store, media, `metered.py`, `stitch.py` |
-| `entry/` | `wiring.py` (builds everything from run.yaml), `cli.py`; the notebook calls the same wiring |
+```
+src/taigong/timelapse/
+├── common/        shared by both tracks; imports no track
+│   ├── models/      Spec, RunConfig, Run/Step/Candidate, UsageRecord; io.py is the only YAML/JSON parser
+│   ├── services/    runner, candidate_loop, fixer, checks/, usage/, sources/ (interfaces, from_file)
+│   └── adapters/    llm/, runtime/, store/, media, metered, stitch, generators/ (contracts only)
+├── generative/    Track A
+│   ├── services/    sources/: from_brief, backward_edit_chain
+│   └── adapters/    generators/: flux_dev, kontext, qwen_edit, wan_flf2v, fakes
+├── structured/    Track B
+│   ├── services/    sources/ (from_assembly_model, control_pass_render: next)
+│   └── adapters/    scene/: blender, fake (depth, lines, segmentation renders)
+├── entry/         wiring.py, sources.py (picks each source), cli.py; the notebook uses wiring
+└── config/        prices.yaml
+```
 
-**Generative vs structured.** Code that makes content with a model (an LLM writes the stages,
-an image editor removes them) is *generative*, Track A. Code that derives it from geometry
-(stages from the assembly model, keyframes from a Blender render) is *structured*, Track B.
-The folders say which is which; everything else is shared by both tracks:
+The generator *contracts* (`ImageGen`, `ImageEdit`, `VideoGen`) are in `common/` because the
+runner's dusk step and clips use them in both tracks; their model implementations are in
+`generative/`. The keyframe source makes every keyframe, the hero included, so the runner has
+no generative step of its own.
 
-| Where | Generative (Track A) | Structured (Track B) | Shared |
-|---|---|---|---|
-| `services/sources/` | `generative/`: `from_brief`, `backward_edit_chain` | `structured/` | `interfaces`, `factory`, `from_file` |
-| `adapters/` | `generators/` (image gen, edit, video) | `scene/` (control-pass renders: depth, lines, segmentation; `fake`, `blender`) | `llm/`, `runtime/`, `store/`, `media`, `stitch` |
+**Rules** (`tests/test_architecture.py`): `common/` imports no track; `generative/` and
+`structured/` import only themselves and `common/`; only `entry/` sees everything. Inside each
+part: `models/` imports only models, `services/` uses only adapter interfaces, `adapters/` never
+import services or entry. `torch`, `diffusers` and `bpy` are imported lazily.
 
-**Blender.** `adapters/scene/impl/blender.py` runs Blender headless as its own process
-(`blender_script.py` runs inside it), so the package never imports `bpy`. It takes the binary
-from the `blender` option, `$TAIGONG_BLENDER` or `PATH`; a Windows `blender.exe` works from WSL.
-The sample scene is built by a script, one collection per assembly:
+**Blender.** `structured/adapters/scene/impl/blender.py` runs Blender headless as its own
+process (`blender_script.py` runs inside it), so the package never imports `bpy`. It takes the
+binary from the `blender` option, `$TAIGONG_BLENDER` or `PATH`; a Windows `blender.exe` works
+from WSL. The sample scene is built by a script, one collection per assembly:
 
 ```bash
 export TAIGONG_BLENDER="/mnt/c/Program Files/Blender Foundation/Blender 4.3/blender.exe"
@@ -46,10 +59,6 @@ export TAIGONG_BLENDER="/mnt/c/Program Files/Blender Foundation/Blender 4.3/blen
 A render shows only the stage's collections: depth (mist, near = bright, one range for every
 stage), lines (Freestyle, white on black) and segmentation (one colour per collection),
 about 1 s per stage at 384×672 on CPU.
-
-`tests/test_architecture.py` keeps each pair apart: `generative/` and `structured/` never import
-each other, nor do `adapters/scene` and `adapters/generators`. The keyframe source makes every
-keyframe including the hero, so the runner has no generative step of its own for keyframes.
 
 **Extension points** (one file + one factory branch + one line in run.yaml):
 
@@ -69,7 +78,7 @@ keyframe including the hero, so the runner has no generative step of its own for
 .venv/bin/taigong-timelapse run samples/container-home/run.local-fake.yaml --store ./runs-local
 .venv/bin/taigong-timelapse approve samples/container-home/run.local-fake.yaml spec --store ./runs-local
 # ... run / approve hero / run; then: report
-.venv/bin/python -m pytest          # 36 tests, ~10 s
+.venv/bin/python -m pytest          # ~57 tests, ~20 s (the Blender test runs when Blender is found)
 ```
 
 In Colab: `notebooks/01_pilot.ipynb` with `samples/container-home/run.pilot.yaml`.

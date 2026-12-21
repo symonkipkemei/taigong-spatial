@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ....adapters.llm.interfaces import Llm
-from ....models.io import spec_from_dict
-from ....models.spec import Spec
-from ....models.usage import call_context
-from ..interfaces import StageSource
+from ....common.adapters.llm.interfaces import Llm
+from ....common.models.io import spec_from_dict
+from ....common.models.spec import Spec
+from ....common.models.usage import call_context
+from ....common.services.sources.interfaces import StageSource
 
 SPEC_SCHEMA = {
     "type": "object",

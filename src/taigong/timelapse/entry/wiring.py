@@ -9,19 +9,19 @@ import subprocess
 from pathlib import Path
 from typing import List, Optional
 
-from ..adapters.generators.factory import build_image_edit, build_image_gen, build_video_gen
-from ..adapters.llm.factory import build_llms
-from ..adapters.media import MediaOps
-from ..adapters.runtime.factory import build_runtime
-from ..adapters.stitch import stitch
-from ..adapters.store.interfaces import ArtifactStore
-from ..models.config import STEP_KINDS, RunConfig
-from ..models.io import load_config, load_prices, usage_from_lines, usage_to_line
-from ..models.usage import Prices, UsageRecord
-from ..services.checks.factory import build_checks
-from ..services.fixer import Fixer
-from ..services.runner import Deps, Runner
-from ..services.sources.factory import keyframe_source, stage_source
+from ..generative.adapters.generators.factory import build_image_edit, build_image_gen, build_video_gen
+from ..common.adapters.llm.factory import build_llms
+from ..common.adapters.media import MediaOps
+from ..common.adapters.runtime.factory import build_runtime
+from ..common.adapters.stitch import stitch
+from ..common.adapters.store.interfaces import ArtifactStore
+from ..common.models.config import STEP_KINDS, RunConfig
+from ..common.models.io import load_config, load_prices, usage_from_lines, usage_to_line
+from ..common.models.usage import Prices, UsageRecord
+from ..common.services.checks.factory import build_checks
+from ..common.services.fixer import Fixer
+from ..common.services.runner import Deps, Runner
+from .sources import keyframe_source, stage_source
 
 
 def packaged_prices_text() -> str:
@@ -41,7 +41,7 @@ def build_runner(config_path: str, store: ArtifactStore, runtime_override: Optio
     cfg_file = Path(config_path).resolve()
     cfg = load_run_config(str(cfg_file))
     if runtime_override:
-        from ..models.config import ImplRef
+        from ..common.models.config import ImplRef
         cfg = RunConfig(**{**cfg.__dict__, "runtime": ImplRef(runtime_override)})
 
     usage_rel = f"runs/{cfg.run_id}/usage.jsonl"

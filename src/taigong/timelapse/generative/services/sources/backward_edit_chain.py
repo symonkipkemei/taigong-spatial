@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Dict, List
 
-from ....adapters.generators.image_edit.interfaces import ImageEdit
-from ....adapters.generators.image_gen.interfaces import ImageGen
-from ....models.run import Step
-from ....models.spec import Spec
-from ..interfaces import HERO, KeyframeSource, keyframe_key
+from ....common.adapters.generators.image_edit.interfaces import ImageEdit
+from ....common.adapters.generators.image_gen.interfaces import ImageGen
+from ....common.models.run import Step
+from ....common.models.spec import Spec
+from ....common.services.sources.interfaces import HERO, KeyframeSource, keyframe_key
 
 KEEP = ("Keep the camera, framing, lighting, sky, terrain, vegetation and every other element "
         "exactly as they are.")

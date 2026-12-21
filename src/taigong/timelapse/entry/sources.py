@@ -4,15 +4,15 @@ from __future__ import annotations
 
 from typing import Callable
 
-from ...adapters.generators.image_edit.interfaces import ImageEdit
-from ...adapters.generators.image_gen.interfaces import ImageGen
-from ...adapters.llm.interfaces import Llm
-from ...models.config import ImplRef
-from ...models.io import load_spec
-from .generative.backward_edit_chain import BackwardEditChain
-from .generative.from_brief import FromBrief
-from .from_file import FromFile
-from .interfaces import KeyframeSource, StageSource
+from ..common.adapters.generators.image_edit.interfaces import ImageEdit
+from ..common.adapters.generators.image_gen.interfaces import ImageGen
+from ..common.adapters.llm.interfaces import Llm
+from ..common.models.config import ImplRef
+from ..common.models.io import load_spec
+from ..generative.services.sources.backward_edit_chain import BackwardEditChain
+from ..generative.services.sources.from_brief import FromBrief
+from ..common.services.sources.from_file import FromFile
+from ..common.services.sources.interfaces import KeyframeSource, StageSource
 
 
 def stage_source(ref: ImplRef, spec_writer: Llm, read_text: Callable[[str], str]) -> StageSource:

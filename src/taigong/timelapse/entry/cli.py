@@ -14,7 +14,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from ..adapters.store.local import LocalStore
+from ..common.adapters.store.local import LocalStore
 from .wiring import build_runner
 
 
