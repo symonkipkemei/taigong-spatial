@@ -30,6 +30,11 @@ The folders say which is which; everything else is shared by both tracks:
 | Where | Generative (Track A) | Structured (Track B) | Shared |
 |---|---|---|---|
 | `services/sources/` | `generative/`: `from_brief`, `backward_edit_chain` | `structured/` | `interfaces`, `factory`, `from_file` |
+| `adapters/` | `generators/` (image gen, edit, video) | `scene/` (control-pass renders: depth, lines, segmentation; `fake` now, `blender` next) | `llm/`, `runtime/`, `store/`, `media`, `stitch` |
+
+`tests/test_architecture.py` keeps each pair apart: `generative/` and `structured/` never import
+each other, nor do `adapters/scene` and `adapters/generators`. The keyframe source makes every
+keyframe including the hero, so the runner has no generative step of its own for keyframes.
 
 **Extension points** (one file + one factory branch + one line in run.yaml):
 
