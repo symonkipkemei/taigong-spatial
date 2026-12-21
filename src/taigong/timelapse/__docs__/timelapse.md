@@ -30,7 +30,22 @@ The folders say which is which; everything else is shared by both tracks:
 | Where | Generative (Track A) | Structured (Track B) | Shared |
 |---|---|---|---|
 | `services/sources/` | `generative/`: `from_brief`, `backward_edit_chain` | `structured/` | `interfaces`, `factory`, `from_file` |
-| `adapters/` | `generators/` (image gen, edit, video) | `scene/` (control-pass renders: depth, lines, segmentation; `fake` now, `blender` next) | `llm/`, `runtime/`, `store/`, `media`, `stitch` |
+| `adapters/` | `generators/` (image gen, edit, video) | `scene/` (control-pass renders: depth, lines, segmentation; `fake`, `blender`) | `llm/`, `runtime/`, `store/`, `media`, `stitch` |
+
+**Blender.** `adapters/scene/impl/blender.py` runs Blender headless as its own process
+(`blender_script.py` runs inside it), so the package never imports `bpy`. It takes the binary
+from the `blender` option, `$TAIGONG_BLENDER` or `PATH`; a Windows `blender.exe` works from WSL.
+The sample scene is built by a script, one collection per assembly:
+
+```bash
+export TAIGONG_BLENDER="/mnt/c/Program Files/Blender Foundation/Blender 4.3/blender.exe"
+"$TAIGONG_BLENDER" -b --factory-startup --python "$(wslpath -w samples/container-home/scene/build_scene.py)" \
+    -- "$(wslpath -w runs-local/scene/container-home.blend)"
+```
+
+A render shows only the stage's collections: depth (mist, near = bright, one range for every
+stage), lines (Freestyle, white on black) and segmentation (one colour per collection),
+about 1 s per stage at 384×672 on CPU.
 
 `tests/test_architecture.py` keeps each pair apart: `generative/` and `structured/` never import
 each other, nor do `adapters/scene` and `adapters/generators`. The keyframe source makes every
