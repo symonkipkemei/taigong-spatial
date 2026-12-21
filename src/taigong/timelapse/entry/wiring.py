@@ -64,8 +64,9 @@ def build_runner(config_path: str, store: ArtifactStore, runtime_override: Optio
 
     deps = Deps(
         stage_source=stage_source(cfg.stage_source, llms["spec_writer"], read_rel),
-        keyframe_source=keyframe_source(cfg.keyframe_source, image_edit),
-        image_gen=build_image_gen(cfg.image_gen, runtime, sink, cfg.run_id),
+        keyframe_source=keyframe_source(cfg.keyframe_source,
+                                        build_image_gen(cfg.image_gen, runtime, sink, cfg.run_id),
+                                        image_edit),
         image_edit=image_edit,
         video_gen=build_video_gen(cfg.video_gen, runtime, sink, cfg.run_id),
         checks={k: build_checks(cfg.policy(k).checks, llms["judge"]) for k in STEP_KINDS},

@@ -33,8 +33,13 @@ class StageSource(ABC):
 
 class KeyframeSource(ABC):
     @abstractmethod
-    def plan(self, spec: Spec) -> List[Step]:
-        """The keyframe steps, in the order they must run, with inputs, prompts and expectations."""
+    def plan(self, spec: Spec, brief: str) -> List[Step]:
+        """Every keyframe step, in the order they must run, with inputs, prompts and
+        expectations. The first is the final stage's keyframe (key HERO, kind "hero")."""
+
+    @abstractmethod
+    def describe(self, step: Step) -> Dict[str, str]:
+        """{"impl", "model", "runtime"} of whatever makes this step (for the budget check)."""
 
     @abstractmethod
     def generate(self, step: Step, inputs: Dict[str, str], seed: int, width: int, height: int,

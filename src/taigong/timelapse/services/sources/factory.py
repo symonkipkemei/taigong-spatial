@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Callable
 
 from ...adapters.generators.image_edit.interfaces import ImageEdit
+from ...adapters.generators.image_gen.interfaces import ImageGen
 from ...adapters.llm.interfaces import Llm
 from ...models.config import ImplRef
 from ...models.io import load_spec
@@ -25,8 +26,8 @@ def stage_source(ref: ImplRef, spec_writer: Llm, read_text: Callable[[str], str]
                      "(from_assembly_model comes with Track B)")
 
 
-def keyframe_source(ref: ImplRef, editor: ImageEdit) -> KeyframeSource:
+def keyframe_source(ref: ImplRef, image_gen: ImageGen, editor: ImageEdit) -> KeyframeSource:
     if ref.impl == "backward_edit_chain":
-        return BackwardEditChain(editor)
+        return BackwardEditChain(image_gen, editor)
     raise ValueError(f"unknown keyframe_source {ref.impl!r}; known: backward_edit_chain "
                      "(control_pass_render comes with Track B)")

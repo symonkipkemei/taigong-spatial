@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional
 
 from ..adapters.generators.image_edit.interfaces import ImageEdit
-from ..adapters.generators.image_gen.interfaces import ImageGen
 from ..adapters.generators.video_gen.interfaces import VideoGen
 from ..adapters.store.interfaces import ArtifactStore
 from ..models.config import RunConfig
@@ -32,8 +31,7 @@ from .usage.report import build_report
 @dataclass
 class Deps:
     stage_source: StageSource
-    keyframe_source: KeyframeSource
-    image_gen: ImageGen
+    keyframe_source: KeyframeSource                       # makes the hero and every keyframe
     image_edit: ImageEdit
     video_gen: VideoGen
     checks: Dict[str, List[Check]]                        # by step kind
@@ -209,8 +207,7 @@ class Runner:
     def _generate_step(self, run: Run, step: Step) -> None:
         policy = self.cfg.policy(step.kind)
         checks = self.deps.checks.get(step.kind, [])
-        gen = self._generator_for(step)
-        describe = gen.describe()
+        describe = self._describe(step)
 
         def generate(prompt: str, seed: int, cid: str) -> str:
             rel = f"{self.dir}/{step.kind}/{step.key.replace(':', '_')}/{cid}.{EXT[step.kind]}"
@@ -230,9 +227,7 @@ class Runner:
 
     def _make(self, run: Run, step: Step, prompt: str, seed: int, out: str) -> None:
         img, vid = self.cfg.image_size, self.cfg.video_size
-        if step.kind == "hero":
-            self.deps.image_gen.generate(prompt, seed, img.width, img.height, out)
-        elif step.kind == "keyframe":
+        if step.kind in ("hero", "keyframe"):
             self.deps.keyframe_source.generate(step, self._inputs(run, step), seed,
                                                img.width, img.height, out)
         elif step.kind == "dusk":
@@ -273,9 +268,10 @@ class Runner:
         step.attempts, step.chosen, step.state = 1, "final", StepState.APPROVED
         run.final = rel
 
-    def _generator_for(self, step: Step):
-        return {"hero": self.deps.image_gen, "keyframe": self.deps.image_edit,
-                "dusk": self.deps.image_edit, "clip": self.deps.video_gen}[step.kind]
+    def _describe(self, step: Step) -> Dict[str, str]:
+        if step.kind in ("hero", "keyframe"):
+            return self.deps.keyframe_source.describe(step)
+        return {"dusk": self.deps.image_edit, "clip": self.deps.video_gen}[step.kind].describe()
 
     # --- plan -------------------------------------------------------------------------------
 
@@ -326,13 +322,7 @@ class Runner:
     def _plan(self, spec: Spec) -> List[Step]:
         """Every step after the spec, from the spec and the config."""
         final = spec.final
-        steps: List[Step] = [Step(
-            key=HERO, kind="hero", stage=final.id,
-            prompt=(f"{self.cfg.brief}. Construction complete: {final.adds}. {spec.camera} "
-                    f"{spec.style}. Photorealistic, no people, no vehicles.").strip(),
-            expect=f"The finished building as briefed: {self.cfg.brief}",
-        )]
-        steps += self.deps.keyframe_source.plan(spec)
+        steps: List[Step] = self.deps.keyframe_source.plan(spec, self.cfg.brief)
         if self.cfg.dusk:
             steps.append(Step(key="dusk", kind="dusk", stage=final.id, inputs={"source": HERO},
                               prompt=self.cfg.dusk_instruction,

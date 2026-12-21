@@ -1,13 +1,14 @@
-"""Track A keyframes: start from the hero image and remove one stage's change per edit."""
+"""Track A keyframes: generate the hero image from text, then remove one stage's change per edit."""
 
 from __future__ import annotations
 
 from typing import Dict, List
 
 from ....adapters.generators.image_edit.interfaces import ImageEdit
+from ....adapters.generators.image_gen.interfaces import ImageGen
 from ....models.run import Step
 from ....models.spec import Spec
-from ..interfaces import KeyframeSource, keyframe_key
+from ..interfaces import HERO, KeyframeSource, keyframe_key
 
 KEEP = ("Keep the camera, framing, lighting, sky, terrain, vegetation and every other element "
         "exactly as they are.")
@@ -21,11 +22,17 @@ def undo_instruction(stage) -> str:
 
 
 class BackwardEditChain(KeyframeSource):
-    def __init__(self, editor: ImageEdit) -> None:
-        self.editor = editor
+    def __init__(self, image_gen: ImageGen, editor: ImageEdit) -> None:
+        self.image_gen, self.editor = image_gen, editor
 
-    def plan(self, spec: Spec) -> List[Step]:
-        steps = []
+    def plan(self, spec: Spec, brief: str) -> List[Step]:
+        final = spec.final
+        steps = [Step(
+            key=HERO, kind="hero", stage=final.id,
+            prompt=(f"{brief}. Construction complete: {final.adds}. {spec.camera} "
+                    f"{spec.style}. Photorealistic, no people, no vehicles.").strip(),
+            expect=f"The finished building as briefed: {brief}",
+        )]
         for i in range(len(spec.stages) - 2, -1, -1):   # backwards: the stage before the final first
             here, after = spec.stages[i], spec.stages[i + 1]
             steps.append(Step(
@@ -37,6 +44,11 @@ class BackwardEditChain(KeyframeSource):
             ))
         return steps
 
+    def describe(self, step: Step) -> Dict[str, str]:
+        return (self.image_gen if step.kind == "hero" else self.editor).describe()
+
     def generate(self, step: Step, inputs: Dict[str, str], seed: int, width: int, height: int,
                  out_path: str) -> str:
+        if step.kind == "hero":
+            return self.image_gen.generate(step.prompt, seed, width, height, out_path).path
         return self.editor.edit(inputs["source"], step.prompt, seed, width, height, out_path).path
